@@ -74,8 +74,24 @@ function NativeVideo({ uri }: { uri: string }) {
 const b64 = (bytes: Uint8Array) => sodium.to_base64(bytes, sodium.base64_variants.URLSAFE_NO_PADDING);
 const unb64 = (value: string) => sodium.from_base64(value, sodium.base64_variants.URLSAFE_NO_PADDING);
 
+async function waitForAuthCrypto() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      sodium.ready,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Güvenli oturum başlatılamadı. Uygulamayı kapatıp yeniden aç.')), 10000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default function Home() {
   const [screen, setScreen] = useState<'login'|'register'|'recover'>('login');
+  const [authBusy, setAuthBusy] = useState(false);
+  const authInFlight = useRef(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [recoveryKeyInput, setRecoveryKeyInput] = useState('');
@@ -718,7 +734,7 @@ export default function Home() {
 
     if (password.length < 6) { Alert.alert('Naber', 'Şifre en az 6 karakter olmalı.'); return; }
     try {
-      await sodium.ready;
+      await waitForAuthCrypto();
 
       const kp = sodium.crypto_box_keypair();
       const recoveryBytes = sodium.randombytes_buf(32);
@@ -750,7 +766,7 @@ export default function Home() {
 
   const login = async () => {
     try {
-      await sodium.ready;
+      await waitForAuthCrypto();
 
       const result = await api('/api/login', {
         username: username.trim().toLowerCase(),
@@ -783,7 +799,7 @@ export default function Home() {
   const recover = async () => {
     if (newPassword.length < 6) { Alert.alert('Naber', 'Yeni şifre en az 6 karakter olmalı.'); return; }
     try {
-      await sodium.ready;
+      await waitForAuthCrypto();
 
       const name = username.trim().toLowerCase();
 
@@ -975,12 +991,29 @@ export default function Home() {
     );
   }
 
+  const submitAuth = async () => {
+    if (authInFlight.current) return;
+    if (!username.trim() || (screen === 'recover' ? !recoveryKeyInput.trim() : !password)) {
+      Alert.alert('Naber', 'Gerekli alanları doldur.');
+      return;
+    }
+    authInFlight.current = true;
+    setAuthBusy(true);
+    try {
+      await (screen === 'register' ? register : screen === 'recover' ? recover : login)();
+    } finally {
+      authInFlight.current = false;
+      setAuthBusy(false);
+    }
+  };
+
   if (!me) {
     return (
       <KeyboardAvoidingView
-        style={s.authRoot}
+        style={s.authShell}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
+        <ScrollView contentContainerStyle={s.authRoot} keyboardShouldPersistTaps="handled">
         <View style={s.authBrand}><View style={s.brandDot} /><Text style={s.logo}>NBR</Text></View>
         <View style={s.authContent}>
           <Text style={s.authTitle}>{screen === 'recover' ? 'Hesabını kurtar' : screen === 'register' ? 'Naber’e katıl' : 'Naber adamım'}</Text>
@@ -1010,16 +1043,17 @@ export default function Home() {
             </View>
           )}
 
-          <Pressable style={s.button} onPress={screen === 'register' ? register : screen === 'recover' ? recover : login}>
-            <Text style={s.buttonText}>{screen === 'register' ? 'Hesap oluştur' : screen === 'recover' ? 'Kurtarma anahtarını doğrula' : 'Giriş yap'}</Text>
+          <Pressable style={s.button} accessibilityRole="button" disabled={authBusy} onPress={submitAuth}>
+            <Text style={s.buttonText}>{authBusy ? 'İşleniyor…' : screen === 'register' ? 'Hesap oluştur' : screen === 'recover' ? 'Kurtarma anahtarını doğrula' : 'Giriş yap'}</Text>
           </Pressable>
           <View style={s.authLinks}>
-            <Pressable onPress={() => setScreen('login')}><Text style={s.authLink}>Giriş yap</Text></Pressable>
-            <Pressable onPress={() => setScreen('register')}><Text style={s.authLink}>Hesap oluştur</Text></Pressable>
-            <Pressable onPress={() => setScreen('recover')}><Text style={s.authLink}>Kurtarma anahtarı</Text></Pressable>
+            <Pressable accessibilityRole="button" disabled={authBusy} hitSlop={6} onPress={() => setScreen('login')}><Text style={s.authLink}>Giriş yap</Text></Pressable>
+            <Pressable accessibilityRole="button" disabled={authBusy} hitSlop={6} onPress={() => setScreen('register')}><Text style={s.authLink}>Hesap oluştur</Text></Pressable>
+            <Pressable accessibilityRole="button" disabled={authBusy} hitSlop={6} onPress={() => setScreen('recover')}><Text style={s.authLink}>Kurtarma anahtarı</Text></Pressable>
           </View>
         </View>
         <Text style={s.authFooter}>Telefon numarası yok. E-posta yok. Sadece Naber.</Text>
+        </ScrollView>
       </KeyboardAvoidingView>
     );
   }
@@ -1192,7 +1226,8 @@ export default function Home() {
 
 const s = StyleSheet.create({
   root:{flex:1,backgroundColor:'#FFFFFF',paddingHorizontal:20,paddingTop:Platform.OS==='ios'?60:38,paddingBottom:18},
-  authRoot:{flex:1,backgroundColor:'#F7F8FA',paddingHorizontal:28,paddingTop:Platform.OS==='ios'?74:48,paddingBottom:26,justifyContent:'space-between'},
+  authShell:{flex:1,backgroundColor:'#F7F8FA'},
+  authRoot:{flexGrow:1,paddingHorizontal:28,paddingTop:Platform.OS==='ios'?74:48,paddingBottom:26,justifyContent:'space-between'},
   authBrand:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:10},
   brandDot:{width:12,height:12,borderRadius:6,backgroundColor:'#38586B'},
   logo:{fontSize:32,fontWeight:'800',color:'#263746',letterSpacing:1.4},
