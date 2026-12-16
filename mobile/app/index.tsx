@@ -333,17 +333,17 @@ export default function Home() {
   const renderMediaActions = () => (
     <View style={s.mediaActions}>
       {(['image', 'video', 'document'] as const).map((kind, index) => (
-        <Pressable key={kind} style={s.smallButton} disabled={mediaBusy || recordingVoice || voiceBusy}
+        <Pressable key={kind} accessibilityRole="button" style={({pressed}) => [s.mediaButton, pressed && s.pressed]} disabled={mediaBusy || recordingVoice || voiceBusy}
           onPress={() => void sendMedia(kind)}>
-          <Text style={s.buttonText}>{['Fotoğraf', 'Video', 'Belge'][index]}</Text>
+          <Text style={s.mediaButtonText}>{['Fotoğraf', 'Video', 'Belge'][index]}</Text>
         </Pressable>
       ))}
-      <Pressable style={s.smallButton} disabled={mediaBusy || voiceBusy}
+      <Pressable accessibilityRole="button" style={({pressed}) => [s.mediaButton, pressed && s.pressed]} disabled={mediaBusy || voiceBusy}
         onPress={() => recordingVoice ? void voiceAction.current?.(true) : void startVoice()}>
-        <Text style={s.buttonText}>{recordingVoice ? 'Durdur ve gönder' : 'Ses kaydet'}</Text>
+        <Text style={s.mediaButtonText}>{recordingVoice ? 'Durdur ve gönder' : 'Ses kaydet'}</Text>
       </Pressable>
-      {recordingVoice && <Pressable style={s.smallButton} onPress={() => void voiceAction.current?.(false)}>
-        <Text style={s.buttonText}>İptal</Text>
+      {recordingVoice && <Pressable accessibilityRole="button" style={({pressed}) => [s.mediaButton, pressed && s.pressed]} onPress={() => void voiceAction.current?.(false)}>
+        <Text style={s.mediaButtonText}>İptal</Text>
       </Pressable>}
     </View>
   );
@@ -1144,7 +1144,7 @@ export default function Home() {
               <Pressable style={s.smallButton} onPress={() => void addTopicMembers()}><Text style={s.buttonText}>Ekle</Text></Pressable>
             </View>
           ) : null}
-          <ScrollView style={s.chat} contentContainerStyle={{paddingBottom:12}}>
+          <ScrollView style={s.chat} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:12}}>
             {roomMessages.map(item => {
               return <View key={item.id} style={[s.bubble,item.mine?s.mine:s.theirs]}>
                 <MediaMessage item={item} uri={mediaUris[item.id]} />
@@ -1189,6 +1189,7 @@ export default function Home() {
           </View>
           <ScrollView
             style={s.chat}
+            keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingBottom: 12 }}
           >
             {messages.map(item => {
@@ -1263,6 +1264,9 @@ const s = StyleSheet.create({
   smallButton:{backgroundColor:'#38586B',borderRadius:14,paddingHorizontal:18,paddingVertical:17,marginBottom:0},
   heading:{fontSize:19,fontWeight:'700',color:'#263746',marginVertical:10},
   chatHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:14,borderBottomWidth:1,borderBottomColor:'#E4E9EE',marginBottom:12},
+  mediaButton:{backgroundColor:'#38586B',borderRadius:12,minHeight:44,paddingHorizontal:10,justifyContent:'center'},
+  mediaButtonText:{color:'#FFFFFF',fontWeight:'700',fontSize:13},
+  pressed:{opacity:0.7},
   mediaActions:{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:6},
   callActions:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8},
   callPanel:{padding:12,backgroundColor:'#EEF4F6',gap:8,borderRadius:12},
