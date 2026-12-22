@@ -238,7 +238,7 @@ async function auth(req, res, next) {
 
 app.get('/api/health', asyncRoute(async (_req, res) => {
   await db.query('SELECT 1');
-  res.json({ ok: true, service: 'nova-api', database: 'connected' });
+  res.json({ ok: true, service: 'naber-api', database: 'connected' });
 }));
 
 app.post('/api/register', registerLimiter, asyncRoute(async (req, res) => {
@@ -676,7 +676,7 @@ app.delete('/api/statuses/:id', auth, asyncRoute(async (req, res) => {
   res.json({ok:true});
 }));
 
-// NOVA Keşfet: public-feed posts with independent like and eye-support toggles.
+// NABER Keşfet: public-feed posts with independent like and eye-support toggles.
 app.get('/api/discover/posts', auth, asyncRoute(async(req,res)=>{
  const q=await db.query(`
   SELECT p.id,p.caption,p.media_data AS "mediaData",p.media_type AS "mediaType",ma.id AS "storedMediaId",ma.object_key AS "storedObjectKey",
@@ -741,11 +741,11 @@ app.post('/api/discover/posts/:id/comments', auth, asyncRoute(async(req,res)=>{
 app.get('/u/:username', asyncRoute(async (req, res) => {
   const username = usernameSchema.parse(req.params.username).toLowerCase();
   const q = await db.query('SELECT username FROM users WHERE username=$1', [username]);
-  if (!q.rowCount) return res.status(404).type('html').send('<!doctype html><meta charset=\"utf-8\"><title>NOVA</title><h1>Kullanıcı bulunamadı</h1>');
+  if (!q.rowCount) return res.status(404).type('html').send('<!doctype html><meta charset=\"utf-8\"><title>NABER</title><h1>Kullanıcı bulunamadı</h1>');
   const safeName = q.rows[0].username;
-  const deepLink = `nova://user/${encodeURIComponent(safeName)}`;
+  const deepLink = `naber://user/${encodeURIComponent(safeName)}`;
   res.set('Cache-Control', 'no-store');
-  res.type('html').send(`<!doctype html><html lang=\"tr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>NOVA — @${safeName}</title><style>body{font:16px system-ui;background:#f5f6fa;color:#202438;display:grid;place-items:center;min-height:90vh;margin:0}.card{background:white;padding:28px;border-radius:18px;max-width:360px;text-align:center}a{display:inline-block;background:#5268ee;color:white;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:700}</style></head><body><main class=\"card\"><h1>NOVA</h1><p><b>@${safeName}</b> ile sohbet başlat</p><a href=\"${deepLink}\">NOVA uygulamasında aç</a><p>Uygulama yüklü değilse önce NOVA'yı yükleyin.</p></main><script>setTimeout(()=>{location.href=${JSON.stringify(deepLink)}},350)</script></body></html>`);
+  res.type('html').send(`<!doctype html><html lang=\"tr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>NABER — @${safeName}</title><style>body{font:16px system-ui;background:#f5f6fa;color:#202438;display:grid;place-items:center;min-height:90vh;margin:0}.card{background:white;padding:28px;border-radius:18px;max-width:360px;text-align:center}a{display:inline-block;background:#5268ee;color:white;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:700}</style></head><body><main class=\"card\"><h1>NABER</h1><p><b>@${safeName}</b> ile sohbet başlat</p><a href=\"${deepLink}\">NABER uygulamasında aç</a><p>Uygulama yüklü değilse önce NABER'yı yükleyin.</p></main><script>setTimeout(()=>{location.href=${JSON.stringify(deepLink)}},350)</script></body></html>`);
 }));
 
 app.use((error, _req, res, _next) => {
@@ -756,7 +756,7 @@ app.use((error, _req, res, _next) => {
 });
 
 await init();
-const server = app.listen(PORT, () => console.log(`NOVA API ${PORT} portunda çalışıyor.`));
+const server = app.listen(PORT, () => console.log(`NABER API ${PORT} portunda çalışıyor.`));
 const wss = new WebSocketServer({ noServer: true });
 server.on('upgrade', async (req, socket, head) => {
   try {

@@ -87,18 +87,18 @@ export default function Home() {
       const payload = JSON.parse(item.text);
       if (!['image','video'].includes(payload?.type) || !payload.mediaId || !payload.key || !payload.nonce || mediaUris[item.id]) return;
       const metadata = await api('/api/media/' + encodeURIComponent(payload.mediaId), undefined, 'GET');
-      const encryptedPath = (FileSystem.cacheDirectory || '') + 'nova-' + payload.mediaId + '.enc';
+      const encryptedPath = (FileSystem.cacheDirectory || '') + 'naber-' + payload.mediaId + '.enc';
       await FileSystem.downloadAsync(metadata.downloadUrl, encryptedPath);
       const encryptedBase64 = await FileSystem.readAsStringAsync(encryptedPath, { encoding: FileSystem.EncodingType.Base64 });
       const encrypted = sodium.from_base64(encryptedBase64, sodium.base64_variants.ORIGINAL);
       const clear = sodium.crypto_secretbox_open_easy(encrypted, unb64(payload.nonce), unb64(payload.key));
       if (!clear) throw new Error('Medya şifresi doğrulanamadı.');
       const extension = payload.type === 'video' ? '.mp4' : (payload.mime === 'image/png' ? '.png' : '.jpg');
-      const localPath = (FileSystem.cacheDirectory || '') + 'nova-' + payload.mediaId + extension;
+      const localPath = (FileSystem.cacheDirectory || '') + 'naber-' + payload.mediaId + extension;
       await FileSystem.writeAsStringAsync(localPath, sodium.to_base64(clear, sodium.base64_variants.ORIGINAL), { encoding: FileSystem.EncodingType.Base64 });
       setMediaUris(previous => ({ ...previous, [item.id]: localPath }));
     } catch (error: any) {
-      console.warn('NOVA media download:', error?.message || error);
+      console.warn('NABER media download:', error?.message || error);
     }
   }, [api, mediaUris]);
 
@@ -106,7 +106,7 @@ export default function Home() {
     const currentPeer = peerRef.current;
     const current = meRef.current;
     const active = roomRef.current;
-    if ((!currentPeer && !active) || !current) { Alert.alert('NOVA', 'Önce bir sohbet açın.'); return; }
+    if ((!currentPeer && !active) || !current) { Alert.alert('NABER', 'Önce bir sohbet açın.'); return; }
     if (mediaBusy) return;
     setMediaBusy(true);
     try {
@@ -132,7 +132,7 @@ export default function Home() {
       const max = kind === 'video' ? 100 * 1024 * 1024 : 25 * 1024 * 1024;
       if (!size || size > max) throw new Error(kind === 'video' ? 'Otomatik sıkıştırma sonrasında video 100 MB sınırını aşıyor.' : 'Optimize edilen fotoğraf 25 MB sınırını aşıyor.');
       const mimeType = kind === 'video' ? 'video/mp4' : 'image/jpeg';
-      const fileName = (asset.fileName || (kind === 'video' ? 'nova-video.mp4' : 'nova-fotograf.jpg')).replace(/\\.[^.]+$/, kind === 'video' ? '.mp4' : '.jpg');
+      const fileName = (asset.fileName || (kind === 'video' ? 'naber-video.mp4' : 'naber-fotograf.jpg')).replace(/\\.[^.]+$/, kind === 'video' ? '.mp4' : '.jpg');
       const initialized = await api('/api/media/init', {
         ...(active ? (active.mode === 'groups' ? { groupId: active.id } : { topicId: active.id }) : { to: currentPeer!.username }),
         fileName,
@@ -146,7 +146,7 @@ export default function Home() {
       const key = sodium.randombytes_buf(sodium.crypto_secretbox_KEYBYTES);
       const nonce = sodium.randombytes_buf(sodium.crypto_secretbox_NONCEBYTES);
       const encrypted = sodium.crypto_secretbox_easy(sourceBytes, nonce, key);
-      const encryptedPath = (FileSystem.cacheDirectory || '') + 'nova-upload-' + initialized.id + '.bin';
+      const encryptedPath = (FileSystem.cacheDirectory || '') + 'naber-upload-' + initialized.id + '.bin';
       await FileSystem.writeAsStringAsync(encryptedPath, sodium.to_base64(encrypted, sodium.base64_variants.ORIGINAL), { encoding: FileSystem.EncodingType.Base64 });
       const upload = await FileSystem.uploadAsync(API + '/api' + initialized.uploadPath, encryptedPath, {
         httpMethod: 'PUT',
@@ -196,8 +196,8 @@ export default function Home() {
     setMe(user);
     setPrivateKey(secret);
 
-    await SecureStore.setItemAsync('nova_token', newToken);
-    await SecureStore.setItemAsync(`nova_private_${user.username}`, secret);
+    await SecureStore.setItemAsync('naber_token', newToken);
+    await SecureStore.setItemAsync(`naber_private_${user.username}`, secret);
   };
 
   const makePasswordVault = async (secret: Uint8Array, pass: string) => {
@@ -225,7 +225,7 @@ export default function Home() {
   };
 
   const getHistoryKey = async (username: string) => {
-    const storageKey = `nova_history_key_${username}`;
+    const storageKey = `naber_history_key_${username}`;
     const storedKey = await SecureStore.getItemAsync(storageKey);
     const key = storedKey ?? b64(sodium.randombytes_buf(sodium.crypto_secretbox_KEYBYTES));
 
@@ -240,7 +240,7 @@ export default function Home() {
     const current = meRef.current;
     if (!current) return [];
 
-    const storageKey = `nova_history_${current.username}_${other}`;
+    const storageKey = `naber_history_${current.username}_${other}`;
     const raw = await AsyncStorage.getItem(storageKey);
     if (!raw) return [];
 
@@ -278,7 +278,7 @@ export default function Home() {
     );
 
     await AsyncStorage.setItem(
-      `nova_history_${current.username}_${other}`,
+      `naber_history_${current.username}_${other}`,
       JSON.stringify({ v: 1, nonce: b64(nonce), cipher: b64(cipher) })
     );
   };
@@ -336,7 +336,7 @@ export default function Home() {
         await api(`/api/messages/${packet.id}/ack`, undefined, 'POST');
       }
     } catch (error: any) {
-      console.warn('NOVA incoming message:', error?.message || error);
+      console.warn('NABER incoming message:', error?.message || error);
     }
   }, [api]);
 
@@ -352,7 +352,7 @@ export default function Home() {
         await receivePacket({ ...item, from: item.sender });
       }
     } catch (error) {
-      console.warn('NOVA sync:', error);
+      console.warn('NABER sync:', error);
     } finally {
       busyRef.current = false;
     }
@@ -388,7 +388,7 @@ export default function Home() {
           }
         }
       } catch (error) {
-        console.warn('NOVA socket packet:', error);
+        console.warn('NABER socket packet:', error);
       }
     };
 
@@ -407,19 +407,19 @@ export default function Home() {
     (async () => {
       await sodium.ready;
 
-      const savedToken = await SecureStore.getItemAsync('nova_token');
+      const savedToken = await SecureStore.getItemAsync('naber_token');
       if (!savedToken || !active) return;
 
       try {
         const user = await api('/api/me', undefined, 'GET', savedToken);
-        const key = await SecureStore.getItemAsync(`nova_private_${user.username}`);
+        const key = await SecureStore.getItemAsync(`naber_private_${user.username}`);
 
         if (!key || !active) return;
 
         await storeSession(savedToken, user, key);
         connectSocket(savedToken);
       } catch {
-        await SecureStore.deleteItemAsync('nova_token');
+        await SecureStore.deleteItemAsync('naber_token');
       }
     })();
 
@@ -445,7 +445,7 @@ export default function Home() {
       setGroups(g.groups || []);
       setTopics(t.topics || []);
     } catch (error: any) {
-      console.warn('NOVA rooms:', error?.message || error);
+      console.warn('NABER rooms:', error?.message || error);
     }
   }, [api]);
 
@@ -484,7 +484,7 @@ export default function Home() {
 
   const createRoom = async () => {
     const name = roomName.trim();
-    if (!name) { Alert.alert('NOVA', 'Grup veya konu adını girin.'); return; }
+    if (!name) { Alert.alert('NABER', 'Grup veya konu adını girin.'); return; }
     const members = [...new Set(memberNames.split(/[ ,;]+/).map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
     try {
       setRoomBusy(true);
@@ -525,14 +525,14 @@ export default function Home() {
 
   const addTopicMembers = async () => {
     const room = roomRef.current;
-    if (!room || room.mode !== 'topics') { Alert.alert('NOVA', 'Katılımcı eklemek için bir konu sohbeti açın.'); return; }
+    if (!room || room.mode !== 'topics') { Alert.alert('NABER', 'Katılımcı eklemek için bir konu sohbeti açın.'); return; }
     const names = [...new Set(memberNames.split(/[ ,;]+/).map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
-    if (!names.length) { Alert.alert('NOVA', 'Eklenecek kullanıcı adını yazın.'); return; }
+    if (!names.length) { Alert.alert('NABER', 'Eklenecek kullanıcı adını yazın.'); return; }
     try {
       const result = await api(`/api/topics/${room.id}/members`, { members: names });
       setRoomMembers(result.members || []);
       setMemberNames('');
-      Alert.alert('NOVA', 'Katılımcılar eklendi. Yeni katılımcılar bundan sonraki mesajları alır.');
+      Alert.alert('NABER', 'Katılımcılar eklendi. Yeni katılımcılar bundan sonraki mesajları alır.');
     } catch (error: any) { Alert.alert('Katılımcı eklenemedi', error.message || 'İşlem başarısız.'); }
   };
 
@@ -562,7 +562,7 @@ export default function Home() {
 
   const register = async () => {
 
-    if (password.length < 6) { Alert.alert('NOVA', 'Şifre en az 6 karakter olmalı.'); return; }
+    if (password.length < 6) { Alert.alert('NABER', 'Şifre en az 6 karakter olmalı.'); return; }
     try {
       await sodium.ready;
 
@@ -590,7 +590,7 @@ export default function Home() {
       setRecoveryShown(recoveryKey);
       connectSocket(result.token);
     } catch (error: any) {
-      Alert.alert('NOVA', error.message);
+      Alert.alert('NABER', error.message);
     }
   };
 
@@ -607,7 +607,7 @@ export default function Home() {
       if (result.passwordVault) {
         secret = b64(await openPasswordVault(result.passwordVault, password));
       } else {
-        secret = await SecureStore.getItemAsync(`nova_private_${result.user.username}`);
+        secret = await SecureStore.getItemAsync(`naber_private_${result.user.username}`);
         if (secret) {
           const passwordVault = await makePasswordVault(unb64(secret), password);
           await api('/api/keys/password-vault', { passwordVault });
@@ -622,12 +622,12 @@ export default function Home() {
       await storeSession(result.token, result.user, secret);
       connectSocket(result.token);
     } catch (error: any) {
-      Alert.alert('NOVA', error.message);
+      Alert.alert('NABER', error.message);
     }
   };
 
   const recover = async () => {
-    if (newPassword.length < 6) { Alert.alert('NOVA', 'Yeni şifre en az 6 karakter olmalı.'); return; }
+    if (newPassword.length < 6) { Alert.alert('NABER', 'Yeni şifre en az 6 karakter olmalı.'); return; }
     try {
       await sodium.ready;
 
@@ -663,7 +663,7 @@ export default function Home() {
       connectSocket(result.token);
       setScreen('login');
 
-      Alert.alert('NOVA', 'Hesabın kurtarıldı ve bu cihazda oturum açıldı.');
+      Alert.alert('NABER', 'Hesabın kurtarıldı ve bu cihazda oturum açıldı.');
     } catch (error: any) {
       Alert.alert('Hesap kurtarma', error.message);
     }
@@ -694,7 +694,7 @@ export default function Home() {
       await loadHistory(user.username);
       await syncPending();
     } catch (error: any) {
-      Alert.alert('NOVA', error.message);
+      Alert.alert('NABER', error.message);
     }
   };
 
@@ -704,7 +704,7 @@ export default function Home() {
         const parsed = new URL(rawUrl);
         let usernameFromLink = '';
 
-        if (parsed.protocol === 'nova:' && parsed.hostname === 'user') {
+        if (parsed.protocol === 'naber:' && parsed.hostname === 'user') {
           usernameFromLink = decodeURIComponent(
             parsed.pathname.replace(/^\//, '')
           ).trim();
@@ -778,7 +778,7 @@ export default function Home() {
     }
 
     wsRef.current?.close();
-    await SecureStore.deleteItemAsync('nova_token');
+    await SecureStore.deleteItemAsync('naber_token');
 
     tokenRef.current = '';
     meRef.current = null;
@@ -796,7 +796,7 @@ export default function Home() {
   if (recoveryShown) {
     return (
       <View style={s.root}>
-        <Text style={s.logo}>NOVA</Text>
+        <Text style={s.logo}>NABER</Text>
         <Text style={s.title}>Kurtarma anahtarın</Text>
         <Text style={s.body}>
           Bu anahtarı güvenli bir yere yaz. Telefonunu kaybedersen hesabını ve şifreleme anahtarını kurtarmak için gerekecek. Bu anahtar tekrar gösterilemez.
@@ -808,7 +808,7 @@ export default function Home() {
           style={s.button}
           onPress={() => {
             setRecoveryShown('');
-            Alert.alert('NOVA', 'Anahtarı güvenli bir yere kaydettiğinden emin ol.');
+            Alert.alert('NABER', 'Anahtarı güvenli bir yere kaydettiğinden emin ol.');
           }}
         >
           <Text style={s.buttonText}>Kaydettim, devam et</Text>
@@ -823,10 +823,10 @@ export default function Home() {
         style={s.authRoot}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={s.authBrand}><View style={s.brandDot} /><Text style={s.logo}>NOVA</Text></View>
+        <View style={s.authBrand}><View style={s.brandDot} /><Text style={s.logo}>NABER</Text></View>
         <View style={s.authContent}>
-          <Text style={s.authTitle}>{screen === 'recover' ? 'Hesabını kurtar' : screen === 'register' ? 'NOVA’ya katıl' : 'Sohbetlerin, özel kalsın.'}</Text>
-          <Text style={s.authSubtitle}>{screen === 'recover' ? 'Hesabını açarken oluşturduğun kurtarma anahtarını gir.' : screen === 'register' ? 'Telefon numarası yok. E-posta yok. Sadece NOVA.' : 'Bağlantıda kalmanın daha sakin ve güvenli yolu.'}</Text>
+          <Text style={s.authTitle}>{screen === 'recover' ? 'Hesabını kurtar' : screen === 'register' ? 'NABER’ya katıl' : 'Sohbetlerin, özel kalsın.'}</Text>
+          <Text style={s.authSubtitle}>{screen === 'recover' ? 'Hesabını açarken oluşturduğun kurtarma anahtarını gir.' : screen === 'register' ? 'Telefon numarası yok. E-posta yok. Sadece NABER.' : 'Bağlantıda kalmanın daha sakin ve güvenli yolu.'}</Text>
 
           <View style={s.fieldGroup}>
             <Text style={s.fieldLabel}>Kullanıcı adı</Text>
@@ -861,7 +861,7 @@ export default function Home() {
             <Pressable onPress={() => setScreen('recover')}><Text style={s.authLink}>Kurtarma anahtarı</Text></Pressable>
           </View>
         </View>
-        <Text style={s.authFooter}>Telefon numarası yok. E-posta yok. Sadece NOVA.</Text>
+        <Text style={s.authFooter}>Telefon numarası yok. E-posta yok. Sadece NABER.</Text>
       </KeyboardAvoidingView>
     );
   }
@@ -872,7 +872,7 @@ export default function Home() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={s.top}>
-        <View style={s.authBrand}><View style={s.brandDot} /><Text style={s.logo}>NOVA</Text></View>
+        <View style={s.authBrand}><View style={s.brandDot} /><Text style={s.logo}>NABER</Text></View>
         <Pressable onPress={logout}><Text style={s.logout}>Çıkış</Text></Pressable>
       </View>
 
@@ -883,7 +883,7 @@ export default function Home() {
 
       <View style={s.shareRow}>
         <Text style={s.small}>Kişisel bağlantın</Text>
-        <Pressable onPress={() => Share.share({ message: `NOVA'da benimle sohbet et: ${APP_LINK_BASE ? `${APP_LINK_BASE}/u/${me?.username}` : `nova://user/${me?.username}`}` })}>
+        <Pressable onPress={() => Share.share({ message: `NABER'da benimle sohbet et: ${APP_LINK_BASE ? `${APP_LINK_BASE}/u/${me?.username}` : `naber://user/${me?.username}`}` })}>
           <Text style={s.link}>Paylaş</Text>
         </Pressable>
       </View>

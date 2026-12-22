@@ -48,8 +48,8 @@ export default function Home() {
   const storeSession = async (newToken: string, user: User, secret: string) => {
     tokenRef.current = newToken; meRef.current = user; privateRef.current = secret;
     setToken(newToken); setMe(user); setPrivateKey(secret);
-    await SecureStore.setItemAsync('nova_token', newToken);
-    await SecureStore.setItemAsync(`nova_private_${user.username}`, secret);
+    await SecureStore.setItemAsync('naber_token', newToken);
+    await SecureStore.setItemAsync(`naber_private_${user.username}`, secret);
   };
 
   const makePasswordVault = async (secret: Uint8Array, pass: string) => {
@@ -77,7 +77,7 @@ export default function Home() {
   };
 
   const getHistoryKey = async (username: string) => {
-    const storageKey = `nova_history_key_${username}`;
+    const storageKey = `naber_history_key_${username}`;
     let key = await SecureStore.getItemAsync(storageKey);
     if (!key) { key = b64(sodium.randombytes_buf(sodium.crypto_secretbox_KEYBYTES)); await SecureStore.setItemAsync(storageKey, key); }
     return unb64(key);
@@ -85,7 +85,7 @@ export default function Home() {
   const readHistory = async (other: string): Promise<ChatMessage[]> => {
     const current = meRef.current;
     if (!current) return [];
-    const storageKey = `nova_history_${current.username}_${other}`;
+    const storageKey = `naber_history_${current.username}_${other}`;
     const raw = await AsyncStorage.getItem(storageKey);
     if (!raw) return [];
     try {
@@ -106,7 +106,7 @@ export default function Home() {
     if (!current) return;
     const nonce = sodium.randombytes_buf(sodium.crypto_secretbox_NONCEBYTES);
     const cipher = sodium.crypto_secretbox_easy(sodium.from_string(JSON.stringify(list.slice(-5000))), nonce, await getHistoryKey(current.username));
-    await AsyncStorage.setItem(`nova_history_${current.username}_${other}`, JSON.stringify({ v: 1, nonce: b64(nonce), cipher: b64(cipher) }));
+    await AsyncStorage.setItem(`naber_history_${current.username}_${other}`, JSON.stringify({ v: 1, nonce: b64(nonce), cipher: b64(cipher) }));
   };
   const loadHistory = async (other: string) => setMessages(await readHistory(other));
   const saveMessage = async (other: string, item: ChatMessage) => {
@@ -133,7 +133,7 @@ export default function Home() {
       if (wsRef.current?.readyState === WebSocket.OPEN) wsRef.current.send(JSON.stringify({ type: 'ack', id: packet.id }));
       else await api(`/api/messages/${packet.id}/ack`, undefined, 'POST');
     } catch (error: any) {
-      console.warn('NOVA incoming message:', error?.message || error);
+      console.warn('NABER incoming message:', error?.message || error);
     }
   }, [api]);
 
@@ -143,7 +143,7 @@ export default function Home() {
     try {
       const result = await api('/api/messages/pending', undefined, 'GET');
       for (const item of result.messages || []) await receivePacket({ ...item, from: item.sender });
-    } catch (error) { console.warn('NOVA sync:', error); }
+    } catch (error) { console.warn('NABER sync:', error); }
     finally { busyRef.current = false; }
   }, [api, receivePacket]);
 
@@ -155,7 +155,7 @@ export default function Home() {
     wsRef.current = socket;
     socket.onmessage = event => {
       try { const packet = JSON.parse(String(event.data)); if (packet.type === 'message') void receivePacket(packet); }
-      catch (error) { console.warn('NOVA socket packet:', error); }
+      catch (error) { console.warn('NABER socket packet:', error); }
     };
     socket.onopen = () => { void syncPending(); };
     socket.onerror = () => { /* Bağlantı yoksa bekleyen mesajlar sonraki eşitlemede alınır. */ };
@@ -165,15 +165,15 @@ export default function Home() {
     let active = true;
     (async () => {
       await sodium.ready;
-      const savedToken = await SecureStore.getItemAsync('nova_token');
+      const savedToken = await SecureStore.getItemAsync('naber_token');
       if (!savedToken || !active) return;
       try {
         const user = await api('/api/me', undefined, 'GET', savedToken);
-        const key = await SecureStore.getItemAsync(`nova_private_${user.username}`);
+        const key = await SecureStore.getItemAsync(`naber_private_${user.username}`);
         if (!key || !active) return;
         await storeSession(savedToken, user, key);
         connectSocket(savedToken);
-      } catch { await SecureStore.deleteItemAsync('nova_token'); }
+      } catch { await SecureStore.deleteItemAsync('naber_token'); }
     })();
     const timer = setInterval(() => { if (AppState.currentState === 'active') void syncPending(); }, 12000);
     return () => { active = false; clearInterval(timer); wsRef.current?.close(); };
@@ -192,7 +192,7 @@ export default function Home() {
       await storeSession(result.token, result.user, b64(kp.privateKey));
       setRecoveryShown(recoveryKey);
       connectSocket(result.token);
-    } catch (error: any) { Alert.alert('NOVA', error.message); }
+    } catch (error: any) { Alert.alert('NABER', error.message); }
   };
 
   const login = async () => {
@@ -203,7 +203,7 @@ export default function Home() {
       if (result.passwordVault) {
         secret = b64(await openPasswordVault(result.passwordVault, password));
       } else {
-        secret = await SecureStore.getItemAsync(`nova_private_${result.user.username}`);
+        secret = await SecureStore.getItemAsync(`naber_private_${result.user.username}`);
         if (secret) {
           const passwordVault = await makePasswordVault(unb64(secret), password);
           await api('/api/keys/password-vault', { passwordVault });
@@ -212,7 +212,7 @@ export default function Home() {
       if (!secret) { Alert.alert('Özel anahtar bulunamadı', 'Bu cihazda şifreleme anahtarı yok. Hesap kurtarma ekranından kurtarma anahtarınızla hesabı kurtarın.'); return; }
       await storeSession(result.token, result.user, secret);
       connectSocket(result.token);
-    } catch (error: any) { Alert.alert('NOVA', error.message); }
+    } catch (error: any) { Alert.alert('NABER', error.message); }
   };
 
   const recover = async () => {
@@ -229,7 +229,7 @@ export default function Home() {
       await storeSession(result.token, result.user, b64(privateBytes));
       connectSocket(result.token);
       setScreen('login');
-      Alert.alert('NOVA', 'Hesabın kurtarıldı ve bu cihazda oturum açıldı.');
+      Alert.alert('NABER', 'Hesabın kurtarıldı ve bu cihazda oturum açıldı.');
     } catch (error: any) { Alert.alert('Hesap kurtarma', error.message); }
   };
 
@@ -242,7 +242,7 @@ export default function Home() {
       peerRef.current = user; setPeer(user); setTarget(user.username);
       await loadHistory(user.username);
       await syncPending();
-    } catch (error: any) { Alert.alert('NOVA', error.message); }
+    } catch (error: any) { Alert.alert('NABER', error.message); }
   };
 
   useEffect(() => {
@@ -250,7 +250,7 @@ export default function Home() {
       try {
         const parsed = new URL(rawUrl);
         let usernameFromLink = '';
-        if (parsed.protocol === 'nova:' && parsed.hostname === 'user') usernameFromLink = decodeURIComponent(parsed.pathname.replace(/^\//, '')).trim();
+        if (parsed.protocol === 'naber:' && parsed.hostname === 'user') usernameFromLink = decodeURIComponent(parsed.pathname.replace(/^\//, '')).trim();
         else if (parsed.protocol === 'https:' && parsed.pathname.startsWith('/u/')) usernameFromLink = decodeURIComponent(parsed.pathname.slice(3)).trim();
         if (usernameFromLink) setPendingDeepLink(usernameFromLink);
       } catch { /* Geçersiz bağlantı yok sayılır. */ }
@@ -288,15 +288,15 @@ export default function Home() {
   const logout = async () => {
     try { await api('/api/logout'); } catch { /* Oturum sunucuda zaten kapanmış olabilir. */ }
     wsRef.current?.close();
-    await SecureStore.deleteItemAsync('nova_token');
+    await SecureStore.deleteItemAsync('naber_token');
     tokenRef.current = ''; meRef.current = null; privateRef.current = ''; peerRef.current = null;
     setToken(''); setMe(null); setPrivateKey(''); setPeer(null); setMessages([]); setPassword('');
   };
 
-  if (recoveryShown) return <View style={s.root}><Text style={s.logo}>NOVA</Text><Text style={s.title}>Kurtarma anahtarın</Text><Text style={s.body}>Bu anahtarı güvenli bir yere yaz. Telefonunu kaybedersen hesabını ve şifreleme anahtarını kurtarmak için gerekecek. Bu anahtar tekrar gösterilemez.</Text><View style={s.keyBox}><Text selectable style={s.keyText}>{recoveryShown}</Text></View><Pressable style={s.button} onPress={() => { setRecoveryShown(''); Alert.alert('NOVA', 'Anahtarı güvenli bir yere kaydettiğinden emin ol.'); }}><Text style={s.buttonText}>Kaydettim, devam et</Text></Pressable></View>;
+  if (recoveryShown) return <View style={s.root}><Text style={s.logo}>NABER</Text><Text style={s.title}>Kurtarma anahtarın</Text><Text style={s.body}>Bu anahtarı güvenli bir yere yaz. Telefonunu kaybedersen hesabını ve şifreleme anahtarını kurtarmak için gerekecek. Bu anahtar tekrar gösterilemez.</Text><View style={s.keyBox}><Text selectable style={s.keyText}>{recoveryShown}</Text></View><Pressable style={s.button} onPress={() => { setRecoveryShown(''); Alert.alert('NABER', 'Anahtarı güvenli bir yere kaydettiğinden emin ol.'); }}><Text style={s.buttonText}>Kaydettim, devam et</Text></Pressable></View>;
 
   if (!me) return <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <Text style={s.logo}>NOVA</Text><Text style={s.tagline}>Telefon numarası yok. E-posta yok.</Text>
+    <Text style={s.logo}>NABER</Text><Text style={s.tagline}>Telefon numarası yok. E-posta yok.</Text>
     <View style={s.tabs}><Text onPress={() => setScreen('login')} style={[s.tab, screen === 'login' && s.activeTab]}>Giriş</Text><Text onPress={() => setScreen('register')} style={[s.tab, screen === 'register' && s.activeTab]}>Hesap oluştur</Text><Text onPress={() => setScreen('recover')} style={[s.tab, screen === 'recover' && s.activeTab]}>Kurtarma</Text></View>
     <TextInput style={s.input} placeholder="Kullanıcı adı" autoCapitalize="none" autoCorrect={false} value={username} onChangeText={setUsername}/>
     {screen !== 'recover' ? <TextInput style={s.input} placeholder="Şifre (en az 12 karakter)" secureTextEntry value={password} onChangeText={setPassword}/> : <>
@@ -308,8 +308,8 @@ export default function Home() {
   </KeyboardAvoidingView>;
 
   return <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <View style={s.top}><View><Text style={s.logo}>NOVA</Text><Text style={s.small}>@{me.username}</Text></View><Pressable onPress={logout}><Text style={s.logout}>Çıkış</Text></Pressable></View>
-    <View style={s.shareRow}><Text style={s.small}>Kişisel bağlantın hazır</Text><Pressable onPress={() => Share.share({ message: `NOVA'da benimle sohbet et: ${APP_LINK_BASE ? `${APP_LINK_BASE}/u/${me?.username}` : `nova://user/${me?.username}`}` })}><Text style={s.link}>Bağlantıyı paylaş</Text></Pressable></View>
+    <View style={s.top}><View><Text style={s.logo}>NABER</Text><Text style={s.small}>@{me.username}</Text></View><Pressable onPress={logout}><Text style={s.logout}>Çıkış</Text></Pressable></View>
+    <View style={s.shareRow}><Text style={s.small}>Kişisel bağlantın hazır</Text><Pressable onPress={() => Share.share({ message: `NABER'da benimle sohbet et: ${APP_LINK_BASE ? `${APP_LINK_BASE}/u/${me?.username}` : `naber://user/${me?.username}`}` })}><Text style={s.link}>Bağlantıyı paylaş</Text></Pressable></View>
     <View style={s.searchRow}><TextInput style={[s.input, { flex: 1, marginBottom: 0 }]} placeholder="Kullanıcı adıyla sohbet bul" autoCapitalize="none" value={target} onChangeText={setTarget}/><Pressable style={s.smallButton} onPress={() => openChat()}><Text style={s.buttonText}>Aç</Text></Pressable></View>
     {peer ? <><Text style={s.heading}>@{peer.username}</Text><ScrollView style={s.chat} contentContainerStyle={{ paddingBottom: 12 }}>{messages.map(item => <View key={item.id} style={[s.bubble, item.mine ? s.mine : s.theirs]}><Text style={s.messageText}>{item.text}</Text></View>)}</ScrollView><View style={s.sendRow}><TextInput style={[s.input, { flex: 1, marginBottom: 0 }]} placeholder="Mesaj yaz" value={draft} onChangeText={setDraft} multiline/><Pressable style={s.smallButton} onPress={send}><Text style={s.buttonText}>Gönder</Text></Pressable></View></> : <View style={s.empty}><Text style={s.body}>Sohbet başlatmak için kullanıcı adını yaz.</Text></View>}
     <Text style={s.note}>Mesajlar cihazında saklanır. Teslim edilmemiş şifreli mesajlar alıcı teslim alana kadar sunucuda bekler.</Text>

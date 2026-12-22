@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "NOVA Messenger",
-    "slug": "nova-messenger",
-    "scheme": "nova",
+    "name": "NABER Messenger",
+    "slug": "naber-messenger",
+    "scheme": "naber",
     "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -12,19 +12,19 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "NOVA sohbetlerinde fotoğraf ve video göndermek için galeri erişimi gerekir.",
-          "cameraPermission": "NOVA ile fotoğraf çekmek için kamera erişimi gerekir."
+          "photosPermission": "NABER sohbetlerinde fotoğraf ve video göndermek için galeri erişimi gerekir.",
+          "cameraPermission": "NABER ile fotoğraf çekmek için kamera erişimi gerekir."
         }
       ],
       "react-native-compressor"
     ],
     "ios": {
-      "bundleIdentifier": "com.nova.messenger",
+      "bundleIdentifier": "com.naber.messenger",
       "supportsTablet": true,
       "buildNumber": "1"
     },
     "android": {
-      "package": "com.nova.messenger",
+      "package": "com.naber.messenger",
       "versionCode": 1
     },
     "experiments": {

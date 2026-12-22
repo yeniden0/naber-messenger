@@ -1,4 +1,4 @@
-name: NOVA iOS IPA Build
+name: NABER iOS IPA Build
 
 on:
   workflow_dispatch:
@@ -38,7 +38,7 @@ jobs:
         working-directory: mobile
         run: npx expo config --type public
         env:
-          EXPO_PUBLIC_API_URL: https://nova-messenger-production-1bf435c7.up.railway.app
+          EXPO_PUBLIC_API_URL: https://naber-messenger-production-1bf435c7.up.railway.app
 
       - name: Normalize Expo token
         shell: bash
@@ -66,7 +66,7 @@ jobs:
         working-directory: mobile
         run: eas build --platform ios --profile testflight --non-interactive --wait --json > eas-build.json
         env:
-          EXPO_PUBLIC_API_URL: https://nova-messenger-production-1bf435c7.up.railway.app
+          EXPO_PUBLIC_API_URL: https://naber-messenger-production-1bf435c7.up.railway.app
 
       - name: Download generated IPA
         working-directory: mobile
@@ -86,13 +86,13 @@ jobs:
             }
             fs.writeFileSync("ipa-url.txt", url);
           '
-          curl --fail --location "$(cat ipa-url.txt)" --output build/NOVA-Messenger.ipa
-          test -s build/NOVA-Messenger.ipa
+          curl --fail --location "$(cat ipa-url.txt)" --output build/NABER-Messenger.ipa
+          test -s build/NABER-Messenger.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NOVA-Messenger-iOS-IPA
-          path: mobile/build/NOVA-Messenger.ipa
+          name: NABER-Messenger-iOS-IPA
+          path: mobile/build/NABER-Messenger.ipa
           if-no-files-found: error
           retention-days: 14

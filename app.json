@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "NOVA Messenger",
-    "slug": "nova-messenger",
-    "scheme": "nova",
+    "name": "NABER Messenger",
+    "slug": "naber-messenger",
+    "scheme": "naber",
     "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "plugins": ["expo-router", "expo-secure-store"],
-    "ios": { "bundleIdentifier": "com.nova.messenger", "supportsTablet": true },
-    "android": { "package": "com.nova.messenger" }
+    "ios": { "bundleIdentifier": "com.naber.messenger", "supportsTablet": true },
+    "android": { "package": "com.naber.messenger" }
   }
 }
