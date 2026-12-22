@@ -711,7 +711,7 @@ app.delete('/api/statuses/:id', auth, asyncRoute(async (req, res) => {
   res.json({ok:true});
 }));
 
-// NOVA Keşfet: public-feed posts with independent like and eye-support toggles.
+// Naber Keşfet: public-feed posts with independent like and eye-support toggles.
 app.get('/api/discover/posts', auth, asyncRoute(async(req,res)=>{
  const q=await db.query(`
   SELECT p.id,p.caption,p.media_data AS "mediaData",p.media_type AS "mediaType",ma.id AS "storedMediaId",ma.object_key AS "storedObjectKey",
@@ -791,7 +791,7 @@ app.use((error, _req, res, _next) => {
 });
 
 await init();
-const server = app.listen(PORT, () => console.log(`NOVA API ${PORT} portunda çalışıyor.`));
+const server = app.listen(PORT, () => console.log(`Naber API ${PORT} portunda çalışıyor.`));
 const wss = new WebSocketServer({ noServer: true });
 server.on('upgrade', async (req, socket, head) => {
   try {

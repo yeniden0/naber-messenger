@@ -175,7 +175,7 @@ export default function Home() {
       await FileSystem.writeAsStringAsync(localPath, sodium.to_base64(clear, sodium.base64_variants.ORIGINAL), { encoding: FileSystem.EncodingType.Base64 });
       setMediaUris(previous => ({ ...previous, [item.id]: localPath }));
     } catch (error: any) {
-      console.warn('NOVA media download:', error?.message || error);
+      console.warn('Naber media download:', error?.message || error);
     }
   }, [api, mediaUris]);
 
@@ -315,7 +315,7 @@ export default function Home() {
           const uri = recorder.uri;
           await setAudioModeAsync({ allowsRecording: false });
           if (send && uri && tokenRef.current === audioSession.current) {
-            await sendMedia('audio', { uri, name: 'nova-ses.m4a', mime: 'audio/mp4' }, target);
+            await sendMedia('audio', { uri, name: 'naber-ses.m4a', mime: 'audio/mp4' }, target);
           }
           if (uri) await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
         } catch (error: any) { Alert.alert('Ses kaydı', error.message); }
@@ -495,7 +495,7 @@ export default function Home() {
         await api(`/api/messages/${packet.id}/ack`, undefined, 'POST');
       }
     } catch (error: any) {
-      console.warn('NOVA incoming message:', error?.message || error);
+      console.warn('Naber incoming message:', error?.message || error);
     }
   }, [api]);
 
@@ -511,7 +511,7 @@ export default function Home() {
         await receivePacket({ ...item, from: item.sender });
       }
     } catch (error) {
-      console.warn('NOVA sync:', error);
+      console.warn('Naber sync:', error);
     } finally {
       busyRef.current = false;
     }
@@ -548,7 +548,7 @@ export default function Home() {
           }
         }
       } catch (error) {
-        console.warn('NOVA socket packet:', error);
+        console.warn('Naber socket packet:', error);
       }
     };
 
@@ -612,7 +612,7 @@ export default function Home() {
       setGroups(g.groups || []);
       setTopics(t.topics || []);
     } catch (error: any) {
-      console.warn('NOVA rooms:', error?.message || error);
+      console.warn('Naber rooms:', error?.message || error);
     }
   }, [api]);
 

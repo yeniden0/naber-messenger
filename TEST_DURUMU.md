@@ -1,4 +1,4 @@
-# NOVA Messenger — doğrulama raporu
+# Naber — doğrulama raporu
 
 Tarih: 27.11.2026
 

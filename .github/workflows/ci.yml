@@ -1,4 +1,4 @@
-name: NOVA CI
+name: Naber CI
 
 on:
   push:

@@ -6,7 +6,7 @@
 <style>
 :root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172b2a;background:#e9edef}*{box-sizing:border-box}body{margin:0;min-height:100vh}.shell{max-width:1120px;margin:auto;min-height:100vh;background:#fff;display:flex;flex-direction:column;box-shadow:0 0 35px #0001}.top{height:72px;background:#075e54;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 22px}.brand{font-size:25px;font-weight:850;letter-spacing:2px}.sub{font-size:12px;opacity:.8}.auth{width:min(430px,calc(100% - 32px));margin:8vh auto;padding:30px;border-radius:20px;background:#fff;box-shadow:0 12px 40px #102a2a16}.auth h1{margin:0 0 8px;font-size:26px}.muted{color:#71807e;font-size:14px;line-height:1.5}.tabs{display:flex;gap:5px;background:#f0f4f3;border-radius:12px;padding:4px;margin:22px 0}.tabs button{flex:1;background:transparent;color:#52615f;padding:10px 5px;margin:0}.tabs button.active{background:#fff;color:#075e54;box-shadow:0 1px 5px #0001}label{display:block;font-weight:650;font-size:13px;margin:15px 0 7px}input,textarea{width:100%;border:1px solid #d8e1df;border-radius:11px;padding:14px;font:inherit;outline:none;background:#fff}input:focus,textarea:focus{border-color:#128c7e;box-shadow:0 0 0 3px #128c7e18}button{border:0;border-radius:11px;padding:13px 17px;background:#128c7e;color:#fff;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.primary{width:100%;margin-top:20px}.notice{margin-top:14px;padding:12px;border-radius:10px;background:#e9f6f3;color:#075e54;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.notice.bad{background:#fff0f0;color:#a12c2c}.hidden{display:none!important}.layout{display:grid;grid-template-columns:330px 1fr;flex:1;min-height:calc(100vh - 72px)}.side{border-right:1px solid #e5ecea;display:flex;flex-direction:column}.nova-directory{display:flex;flex-direction:column;min-height:0;flex:1}.nova-directory-search{padding:8px 14px 12px}.nova-directory-search input{width:100%;box-sizing:border-box}.nova-directory-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 14px 10px;background:#fff;position:sticky;top:0;z-index:3}.nova-directory-tabs button{background:#edf1f4;color:#718896;border-radius:12px;padding:10px 2px;font-size:clamp(11px,2.8vw,14px);font-weight:700;white-space:nowrap;min-width:0}.nova-directory-tabs button.active{background:#38576a;color:#fff}.nova-directory-panel{display:none;min-height:0}.nova-directory-panel.active{display:block}.nova-directory-panel .conversation-list{display:block}.nova-directory-panel .topic-list{display:block}.profile{padding:18px;background:#f7faf9;display:flex;align-items:center;justify-content:space-between}.avatar{width:42px;height:42px;border-radius:50%;background:#d8f2ed;color:#087e72;display:grid;place-items:center;font-weight:800}.me{display:flex;align-items:center;gap:11px}.search{padding:13px;position:relative}.search input{background:#f4f7f6;border:0}.user-suggestions{position:absolute;z-index:20;left:13px;right:13px;top:calc(100% - 8px);max-height:260px;overflow:auto;background:#fff;border:1px solid #dfe9e6;border-radius:12px;box-shadow:0 8px 24px #102a2a18}.user-suggestion{display:block;width:100%;text-align:left;border-radius:0;background:#fff;color:#173b36;padding:13px 15px;border-bottom:1px solid #edf1f0}.user-suggestion:last-child{border-bottom:0}.user-suggestion:active{background:#e8f4f1}.user-suggestion small{display:block;color:#71807e;font-weight:400;margin-top:3px}.contact{padding:18px;border-top:1px solid #edf1f0;cursor:pointer}.contact:hover{background:#f5faf8}.conversation-list{overflow:auto;flex:1}.conv{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #edf1f0;cursor:pointer}.conv:hover{background:#f5faf8}.conv-avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#d8f2ed;color:#087e72;font-weight:800;flex:none}.conv-main{min-width:0;flex:1}.conv-main b,.conv-main span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.conv-main span{font-size:13px;color:#71807e;margin-top:3px}.conv-time{font-size:11px;color:#81908d}.back-chat{display:none;background:#e8f4f1;color:#087e72;padding:9px 12px;margin-right:8px}.chat{display:flex;flex-direction:column;min-width:0;background:#efeae2}.chathead{padding:15px 20px;background:#f7faf9;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e5ecea}.chatlog{flex:1;min-height:300px;max-height:calc(100vh - 220px);overflow:auto;padding:22px;background-color:#efeae2;background-image:radial-gradient(#d5cec4 0.6px,transparent .6px);background-size:14px 14px}.bubble{max-width:min(75%,560px);width:max-content;padding:10px 13px;margin:8px 0;border-radius:12px;background:#fff;box-shadow:0 1px 1px #0001;overflow-wrap:anywhere;white-space:pre-wrap}.mine{margin-left:auto;background:#d9fdd3}.stamp{font-size:10px;color:#75817e;margin-top:5px;text-align:right}.composer{display:flex;gap:10px;padding:14px;background:#f7faf9}.composer textarea{resize:none;max-height:120px}.composer button{min-width:86px}.empty{flex:1;display:grid;place-items:center;text-align:center;padding:30px;color:#6b7775}.foot{padding:15px;text-align:center;color:#81908d;font-size:12px}@media(max-width:720px){.layout{display:block;min-height:calc(100vh - 72px)}.side{display:flex;min-height:calc(100vh - 145px)}.chat{display:none;min-height:calc(100vh - 145px)}.layout.chat-open .side{display:none}.layout.chat-open .chat{display:flex}.back-chat{display:inline-block}.chatlog{max-height:calc(100vh - 205px)}.auth{margin:5vh auto}.top{height:62px}.layout{min-height:calc(100vh - 62px)}}
 .composer{display:block}.composer-row{display:flex;gap:8px;align-items:flex-end}.composer-row textarea{flex:1;min-width:0}.plus-btn{min-width:48px!important;width:48px;height:48px;border-radius:50%;font-size:30px;line-height:1;background:#e8f4f1;color:#087e72;padding:0}.attach-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 4px 4px}.attach-menu button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:76px;border-radius:14px;background:#e8f4f1;color:#245f57;font-size:25px;padding:10px 4px}.attach-menu button span{font-size:12px;font-weight:600}.attach-menu.hidden{display:none!important}.attach-menu:not(.hidden){display:grid!important}
-/* NOVA Discover feed */
+/* Naber Discover feed */
 .discover-compose{padding:12px;border-bottom:1px solid #e5ecea;background:#fff}
 .discover-compose textarea{display:block;width:100%;resize:vertical;margin:9px 0;border:1px solid #e1e8eb;border-radius:13px;background:#f6f8fa}
 .discover-compose-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -27,7 +27,7 @@
 .discover-comment-form input{min-width:0;padding:9px 11px;border-radius:20px;background:#f5f7f9}
 .discover-comment-form button{padding:8px 12px;border-radius:20px}
 @media(max-width:720px){.discover-feed{padding:8px}.discover-card-media{max-height:65vh}.discover-compose{padding:10px}}
-/* NOVA turquoise status language */\n.nova-online-dot{position:absolute;width:11px;height:11px;border:2px solid #fff;border-radius:50%;background:#20b8b0;right:0;bottom:0;box-shadow:0 0 0 1px #20b8b033}.conv-avatar{position:relative}.nova-unread-count{background:#20b8b0;color:#fff;border-radius:999px;min-width:22px;height:22px;padding:2px 7px;display:grid;place-items:center;font-size:11px;font-weight:800}.conv.has-unread .conv-main b{color:#159f9a;font-weight:800}.conv.has-unread .conv-main span{color:#159f9a;font-weight:650}.nova-delivery-ticks{color:#20b8b0;font-weight:800;letter-spacing:-2px}\n/* NOVA responsive chat refresh */
+/* Naber turquoise status language */\n.nova-online-dot{position:absolute;width:11px;height:11px;border:2px solid #fff;border-radius:50%;background:#20b8b0;right:0;bottom:0;box-shadow:0 0 0 1px #20b8b033}.conv-avatar{position:relative}.nova-unread-count{background:#20b8b0;color:#fff;border-radius:999px;min-width:22px;height:22px;padding:2px 7px;display:grid;place-items:center;font-size:11px;font-weight:800}.conv.has-unread .conv-main b{color:#159f9a;font-weight:800}.conv.has-unread .conv-main span{color:#159f9a;font-weight:650}.nova-delivery-ticks{color:#20b8b0;font-weight:800;letter-spacing:-2px}\n/* Naber responsive chat refresh */
 .shell{background:#f8fbfa}
 .top{background:linear-gradient(120deg,#075e54,#087f72);padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
 .chat{background:#f4f1e9}
@@ -108,7 +108,7 @@ body:has(#app.chat-open){height:var(--nova-visible-height,100dvh);min-height:0;o
  #app.chat-open .chat{min-height:0}
 }
 
-/* NOVA calm minimal identity */
+/* Naber calm minimal identity */
 :root{
   color-scheme:light;
   --nova-ink:#263746;
@@ -148,7 +148,7 @@ input:focus,textarea:focus{border-color:var(--nova-accent);box-shadow:0 0 0 3px 
 @media(prefers-color-scheme:dark){:root{color-scheme:light}}
 
 
-/* NOVA compact conversation redesign */
+/* Naber compact conversation redesign */
 #app{background:#fff}
 #app .chat{background:#f7f8fa}
 #app .chathead{background:#fff;border-bottom:1px solid #e5eaed;padding:14px 18px}
@@ -170,7 +170,7 @@ input:focus,textarea:focus{border-color:var(--nova-accent);box-shadow:0 0 0 3px 
 #attachMenu button{background:#f4f6f8!important;color:#34495a!important;border:1px solid #e7ecef;border-radius:14px}
 
 
-/* NOVA final applied layout — selectors match the real .layout DOM */
+/* Naber final applied layout — selectors match the real .layout DOM */
 .layout{background:#fff}
 .layout .chat{background:#f7f8fa}
 .layout .chathead{background:#fff;border-bottom:1px solid #e5eaed;padding:12px 16px}
@@ -203,7 +203,7 @@ input:focus,textarea:focus{border-color:var(--nova-accent);box-shadow:0 0 0 3px 
 }
 
 
-/* NOVA Figma mobile design system — applied to the live web client */
+/* Naber Figma mobile design system — applied to the live web client */
 :root{
  color-scheme:light;
  --nova-ink:#263746;
@@ -266,7 +266,7 @@ input:focus,textarea:focus{border-color:var(--nova-accent);box-shadow:0 0 0 3px 
 }
 
 
-/* NOVA — Figma mobile conversation screen implementation */
+/* Naber — Figma mobile conversation screen implementation */
 :root{
  --n-ink:#263746;--n-muted:#7c8792;--n-accent:#8798a8;
  --n-line:#e4e9ee;--n-surface:#f4f6f8;--n-soft:#edf1f4;
@@ -349,7 +349,7 @@ button{font-family:inherit}
 }
 
 
-/* NOVA reference layout — mobile conversation and call screens */
+/* Naber reference layout — mobile conversation and call screens */
 :root{--nova-ink:#263746;--nova-muted:#7d8791;--nova-accent:#6f8994;--nova-surface:#eef2f4;--nova-line:#dfe6e9}
 html,body{background:#fff;color:var(--nova-ink)}
 .shell{background:#fff;box-shadow:none;max-width:1120px}
@@ -395,7 +395,7 @@ html,body{background:#fff;color:var(--nova-ink)}
 }
 
 
-/* NOVA unified icon language — all web client controls */
+/* Naber unified icon language — all web client controls */
 .nova-icon-svg{width:30px;height:30px;display:block;fill:none;stroke:#263746;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .nova-icon-button{width:58px!important;height:58px!important;min-width:58px!important;padding:0!important;border:0!important;border-radius:18px!important;background:#eef2f4!important;color:#263746!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
 .nova-icon-button:disabled{opacity:.48}
@@ -408,7 +408,7 @@ html,body{background:#fff;color:var(--nova-ink)}
 .nova-empty-icon .nova-icon-svg{width:30px;height:30px}
 @media(max-width:720px){.nova-icon-button{width:58px!important;height:58px!important;min-width:58px!important;border-radius:18px!important}.chathead>div:last-child{gap:7px!important}#attachMenu{gap:8px}}
 
-/* NOVA reference screens — primary CTA, sign-in, recovery, chats and conversation */
+/* Naber reference screens — primary CTA, sign-in, recovery, chats and conversation */
 :root{--nova-brand:#38586b;--nova-ink:#263746;--nova-muted:#718b98;--nova-page:#f7f8fa;--nova-soft:#eaf0f2;--nova-line:#e1e7eb}
 button.primary,#loginBtn,#registerBtn,#recoverBtn{background:#38586b!important;color:#fff!important;border:0!important;border-radius:18px!important;min-height:82px!important;padding:20px 24px!important;font-size:17px!important;font-weight:700!important;box-shadow:none!important}
 #auth{width:min(100% - 36px,560px);margin:clamp(28px,8vh,110px) auto 40px!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}
@@ -564,7 +564,7 @@ button.primary,#loginBtn,#registerBtn,#recoverBtn{background:#38586b!important;c
 }
 
 
-/* Account actions live in the NOVA header; remove the redundant sidebar profile row */
+/* Account actions live in the Naber header; remove the redundant sidebar profile row */
 .account-menu-wrap{position:relative;z-index:30}
 .account-menu-trigger{background:transparent!important;color:var(--nova-muted)!important;padding:8px 10px!important;border-radius:10px;font-size:14px;font-weight:650}
 .account-menu-trigger:focus-visible{outline:2px solid var(--nova-accent);outline-offset:2px}
@@ -607,13 +607,13 @@ $('tabLogin').onclick=()=>setTab('login');$('tabRegister').onclick=()=>setTab('r
 $('registerBtn').onclick=async()=>{try{await sodium.ready;const username=$('regUser').value.trim().toLowerCase(),password=$('regPass').value;if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error('Kullanıcı adı 3–24 karakter; harf, rakam ve alt çizgi içermeli.');if(password.length<6)throw Error('Şifre en az 6 karakter olmalı.');const kp=sodium.crypto_box_keypair(),recovery=sodium.randombytes_buf(32),recoveryKey=b64(recovery),vault=makeVault(kp.privateKey,recovery),passwordVault=await makePasswordVault(kp.privateKey,password);const d=await api('/register',{username,password,publicKey:b64(kp.publicKey),recoveryKey,recoveryVault:vault,passwordVault},'POST',false);alert('NABER KURTARMA ANAHTARIN\n\n'+recoveryKey+'\n\nBu anahtarı şimdi güvenli bir yere kaydet.');enter(d,kp.privateKey)}catch(e){showMsg(e.message,true)}};
 let pendingLegacyLogin=null;
 $('loginBtn').onclick=async()=>{try{await sodium.ready;$('loginBtn').disabled=true;const username=$('loginUser').value.trim().toLowerCase(),password=$('loginPass').value;if(!password)throw Error('Şifrenizi girin.');const d=await api('/login',{username,password},'POST',false);let secret=null;if(d.passwordVault){secret=await openPasswordVault(d.passwordVault,password)}else{const saved=localStorage.getItem('nova_private_'+username);if(saved){secret=unb64(saved);const passwordVault=await makePasswordVault(secret,password);token=d.token;await api('/keys/password-vault',{passwordVault});}else{token=d.token;pendingLegacyLogin={data:d,password};$('recoveryInline').classList.remove('hidden');$('recoveryInlineKey').value='';$('recoveryInline').querySelector('.notice').textContent='Bu hesap eski anahtar biçimini kullanıyor. Mesajlaşmayı etkinleştirmek için kurtarma anahtarınızı bir kez girin. Sonrasında yalnızca hesap şifreniz yeterli olacak.';$('recoveryInlineKey').focus();return;}}enter(d,secret)}catch(e){showMsg(e.message,true)}finally{$('loginBtn').disabled=false}};
-$('recoveryInlineUnlock').onclick=async()=>{const btn=$('recoveryInlineUnlock');try{await sodium.ready;if(!pendingLegacyLogin)throw Error('Önce kullanıcı adı ve hesap şifrenizle giriş yapın.');btn.disabled=true;const {data,password}=pendingLegacyLogin;const recoveryKey=$('recoveryInlineKey').value.trim();if(!recoveryKey)throw Error('Kurtarma anahtarınızı girin.');const vault=await api('/recovery-vault/'+encodeURIComponent(data.user.username),undefined,'GET',false);const secret=openVault(vault.recoveryVault,unb64(recoveryKey));const pub=unb64(data.user.publicKey);const probe=sodium.crypto_box_seal_open(sodium.crypto_box_seal(sodium.from_string('NOVA-KEY-CHECK'),pub),pub,secret);if(!probe||sodium.to_string(probe)!=='NOVA-KEY-CHECK')throw Error('Kurtarma anahtarı bu hesaba ait değil.');const passwordVault=await makePasswordVault(secret,password);await api('/keys/password-vault',{passwordVault},'POST');pendingLegacyLogin=null;$('recoveryInline').classList.add('hidden');enter(data,secret);showMsg('Mesajlaşma etkin. Bu cihazda tekrar kurtarma anahtarı istenmeyecek.')}catch(e){showMsg(e.message,true)}finally{btn.disabled=false}};
+$('recoveryInlineUnlock').onclick=async()=>{const btn=$('recoveryInlineUnlock');try{await sodium.ready;if(!pendingLegacyLogin)throw Error('Önce kullanıcı adı ve hesap şifrenizle giriş yapın.');btn.disabled=true;const {data,password}=pendingLegacyLogin;const recoveryKey=$('recoveryInlineKey').value.trim();if(!recoveryKey)throw Error('Kurtarma anahtarınızı girin.');const vault=await api('/recovery-vault/'+encodeURIComponent(data.user.username),undefined,'GET',false);const secret=openVault(vault.recoveryVault,unb64(recoveryKey));const pub=unb64(data.user.publicKey);const probe=sodium.crypto_box_seal_open(sodium.crypto_box_seal(sodium.from_string('Naber-KEY-CHECK'),pub),pub,secret);if(!probe||sodium.to_string(probe)!=='Naber-KEY-CHECK')throw Error('Kurtarma anahtarı bu hesaba ait değil.');const passwordVault=await makePasswordVault(secret,password);await api('/keys/password-vault',{passwordVault},'POST');pendingLegacyLogin=null;$('recoveryInline').classList.add('hidden');enter(data,secret);showMsg('Mesajlaşma etkin. Bu cihazda tekrar kurtarma anahtarı istenmeyecek.')}catch(e){showMsg(e.message,true)}finally{btn.disabled=false}};
 
 $('recoveryInlineCancel').onclick=()=>{$('recoveryInline').classList.add('hidden');$('recoveryInlineKey').value=''};
 $('recoverBtn').onclick=async()=>{try{await sodium.ready;const username=$('recUser').value.trim().toLowerCase(),recoveryKey=$('recKey').value.trim(),newPassword=$('recPass').value;if(newPassword.length<6)throw Error('Yeni şifre en az 6 karakter olmalı.');const v=await api('/recovery-vault/'+encodeURIComponent(username),undefined,'GET',false);const priv=openVault(v.recoveryVault,unb64(recoveryKey));const passwordVault=await makePasswordVault(priv,newPassword);const d=await api('/recover',{username,recoveryKey,newPassword,passwordVault},'POST',false);enter(d,priv);showMsg('Hesap kurtarıldı.')}catch(e){showMsg(e.message,true)}};
 const histKey=name=>'nova_history_'+me.username+'_'+name;
-const writeLocalHistory=(name,list)=>{try{if(!privateKey)return false;const nonce=sodium.randombytes_buf(sodium.crypto_secretbox_NONCEBYTES);const cipher=sodium.crypto_secretbox_easy(sodium.from_string(JSON.stringify(list)),nonce,privateKey);localStorage.setItem(histKey(name),JSON.stringify({v:2,nonce:b64(nonce),cipher:b64(cipher)}));return true}catch(e){console.warn('NOVA encrypted history save failed',e);return false}};
-const readLocal=name=>{try{const raw=localStorage.getItem(histKey(name));if(!raw)return [];const value=JSON.parse(raw);if(Array.isArray(value)){if(!privateKey)return [];writeLocalHistory(name,value);return value}if(value?.v===2&&privateKey){const clear=sodium.crypto_secretbox_open_easy(unb64(value.cipher),unb64(value.nonce),privateKey);if(!clear)throw Error('Yerel sohbet geçmişi açılamadı.');const list=JSON.parse(sodium.to_string(clear));return Array.isArray(list)?list:[]}return []}catch(e){console.warn('NOVA local history read failed',e);return []}};
+const writeLocalHistory=(name,list)=>{try{if(!privateKey)return false;const nonce=sodium.randombytes_buf(sodium.crypto_secretbox_NONCEBYTES);const cipher=sodium.crypto_secretbox_easy(sodium.from_string(JSON.stringify(list)),nonce,privateKey);localStorage.setItem(histKey(name),JSON.stringify({v:2,nonce:b64(nonce),cipher:b64(cipher)}));return true}catch(e){console.warn('Naber encrypted history save failed',e);return false}};
+const readLocal=name=>{try{const raw=localStorage.getItem(histKey(name));if(!raw)return [];const value=JSON.parse(raw);if(Array.isArray(value)){if(!privateKey)return [];writeLocalHistory(name,value);return value}if(value?.v===2&&privateKey){const clear=sodium.crypto_secretbox_open_easy(unb64(value.cipher),unb64(value.nonce),privateKey);if(!clear)throw Error('Yerel sohbet geçmişi açılamadı.');const list=JSON.parse(sodium.to_string(clear));return Array.isArray(list)?list:[]}return []}catch(e){console.warn('Naber local history read failed',e);return []}};
 const renderConversations=async()=>{const root=$('conversationList');if(!root||!me)return;let remote=[];try{remote=(await api('/conversations',undefined,'GET')).conversations||[]}catch(e){console.warn('Conversation list',e)}const names=new Set(remote.map(x=>x.username));Object.keys(localStorage).filter(k=>k.startsWith('nova_history_'+me.username+'_')).forEach(k=>names.add(k.slice(('nova_history_'+me.username+'_').length)));root.innerHTML='';if(!names.size){root.innerHTML='<div class="empty" style="min-height:180px"><div><div style="font-size:34px">✉</div><b>Henüz sohbet yok</b><p>Yeni sohbet başlatarak Naber\'i kullanmaya başla.</p></div></div>';return}const items=[];for(const name of names){const server=remote.find(x=>x.username===name);let list=readLocal(name);let preview=list.at(-1)?.text||'Sohbet';if(server?.ciphertext&&privateKey){try{const clear=sodium.crypto_box_seal_open(unb64(server.ciphertext),unb64(me.publicKey),privateKey);if(clear)preview=sodium.to_string(clear)}catch{}}items.push({name,preview,createdAt:server?.createdAt||list.at(-1)?.createdAt||0,unread:server?.unread||0,isOnline:server?.isOnline===true})}items.sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));for(const item of items){const row=document.createElement('div');row.className='conv';const av=document.createElement('div');av.className='conv-avatar';av.textContent=item.name[0]?.toUpperCase()||'?';const main=document.createElement('div');main.className='conv-main';const b=document.createElement('b');b.textContent='@'+item.name;const span=document.createElement('span');span.textContent=item.preview;main.append(b,span);row.append(av,main);if(item.isOnline){const online=document.createElement('i');online.className='nova-online-dot';online.setAttribute('aria-label','Çevrimiçi');av.append(online)}if(item.unread){row.classList.add('has-unread');const badge=document.createElement('small');badge.className='nova-unread-count';badge.textContent=String(item.unread);row.append(badge)}row.onclick=()=>void openChat(item.name);root.append(row)}if(typeof applyDirectorySearch==='function')applyDirectorySearch()};
 
 let activeGroup=null,groupMembers=[],groupMessages=[];
@@ -627,7 +627,7 @@ const renderTopics=async()=>{
   root.innerHTML='';
   if(!rows.length){const empty=document.createElement('div');empty.className='topic-empty';empty.textContent=q?'Eşleşen konu bulunamadı.':'Henüz konu açılmamış.';root.append(empty);return}
   for(const topic of rows){const row=document.createElement('button');row.type='button';row.className='topic-row';row.textContent=topic.title;row.title=topic.memberCount+' katılımcı';row.onclick=()=>void openTopic(topic.id,topic.title);root.append(row)}
- }catch(e){console.warn('NOVA topics',e)}
+ }catch(e){console.warn('Naber topics',e)}
 };
 const openTopic=async(id,title)=>{
  try{
@@ -650,7 +650,7 @@ const renderTopicMessages=()=>{
   const body=document.createElement('div');let payload=null;try{payload=JSON.parse(m.text)}catch{}
   if(['image','video','audio','document'].includes(payload?.type)&&payload.mediaId&&payload.key&&payload.nonce){const loading=document.createElement('div');loading.className='stamp';loading.textContent='Şifreli medya yükleniyor…';body.append(loading);void loadEncryptedMedia(payload,body)}else if(payload?.type==='image'&&typeof payload.data==='string'&&/^data:image\//i.test(payload.data)){const img=document.createElement('img');img.src=payload.data;img.alt='Gönderilen fotoğraf';img.loading='lazy';img.style.cssText='display:block;max-width:min(100%,320px);max-height:420px;border-radius:9px;object-fit:contain';body.append(img)}
   else if(payload?.type==='video'&&typeof payload.data==='string'&&/^data:video\//i.test(payload.data)){const video=document.createElement('video');video.src=payload.data;video.controls=true;video.playsInline=true;video.preload='metadata';video.style.cssText='display:block;width:min(100%,360px);max-height:420px;border-radius:9px;background:#111';body.append(video)}
-  else if(payload?.type==='document'&&typeof payload.data==='string'&&/^data:/i.test(payload.data)){const link=document.createElement('a');link.href=payload.data;link.download=payload.name||'nova-belge';link.textContent='📄 '+(payload.name||'Belgeyi indir');link.style.cssText='display:block;padding:12px;color:#087e72;font-weight:600';body.append(link)}
+  else if(payload?.type==='document'&&typeof payload.data==='string'&&/^data:/i.test(payload.data)){const link=document.createElement('a');link.href=payload.data;link.download=payload.name||'naber-belge';link.textContent='📄 '+(payload.name||'Belgeyi indir');link.style.cssText='display:block;padding:12px;color:#087e72;font-weight:600';body.append(link)}
   else body.textContent=m.text;
   const stamp=document.createElement('div');stamp.className='stamp';stamp.textContent=m.createdAt?new Date(m.createdAt).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'';
   d.append(who,body,stamp);$('chatlog').append(d);
@@ -753,7 +753,7 @@ const renderGroups=async()=>{
  const root=$('groupList');if(!root||!me)return;
  try{const data=await api('/groups',undefined,'GET');root.innerHTML='';
  for(const g of data.groups||[]){const row=document.createElement('button');row.type='button';row.className='contact';row.style.cssText='width:100%;text-align:left;background:#fff;color:#263746;border-radius:0;border-top:1px solid #edf0f2';row.textContent='👥 '+g.name+' · '+g.memberCount;row.onclick=()=>void openGroup(g.id,g.name);root.append(row)}
- }catch(e){console.warn('NOVA groups',e)}
+ }catch(e){console.warn('Naber groups',e)}
 };
 const openGroup=async(id,name)=>{
  try{
@@ -826,7 +826,7 @@ const loadEncryptedMedia=async(payload,container)=>{
   if(payload.type==='audio'){
    const audio=document.createElement('audio');audio.controls=true;audio.preload='metadata';audio.src=url;container.append(audio);
   }else if(payload.type==='document'){
-   const link=document.createElement('a');link.href=url;link.download=payload.name||'nova-belge';link.textContent='Belgeyi indir';container.append(link);
+   const link=document.createElement('a');link.href=url;link.download=payload.name||'naber-belge';link.textContent='Belgeyi indir';container.append(link);
   }else if(payload.type==='video'){
    const video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;video.preload='metadata';video.style.cssText='display:block;width:min(100%,420px);max-height:520px;border-radius:12px;background:#111';container.append(video);
   }else{
@@ -835,13 +835,13 @@ const loadEncryptedMedia=async(payload,container)=>{
   const label=document.createElement('small');label.className='stamp';label.textContent=(payload.name||'Medya')+' · '+(Number(payload.size||0)/1024/1024).toFixed(1)+' MB';container.append(label);
  }catch(error){container.textContent='Medya açılamadı: '+error.message}
 };
-const bubble=(text,mine,at,deliveredAt)=>{const d=document.createElement('div');d.className='bubble'+(mine?' mine':'');const t=document.createElement('div');let payload=null;try{payload=JSON.parse(text)}catch{}if(['image','video','audio','document'].includes(payload?.type)&&payload.mediaId&&payload.key&&payload.nonce){const loading=document.createElement('div');loading.className='stamp';loading.textContent='Şifreli medya yükleniyor…';t.append(loading);void loadEncryptedMedia(payload,t)}else if(payload?.type==='image'&&typeof payload.data==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(payload.data)){const img=document.createElement('img');img.src=payload.data;img.alt='Gönderilen fotoğraf';img.loading='lazy';img.style.cssText='display:block;max-width:min(100%,320px);max-height:420px;border-radius:9px;object-fit:contain';t.append(img)}else if(payload?.type==='video'&&typeof payload.data==='string'&&/^data:video\/[a-z0-9.+-]+;base64,/i.test(payload.data)){const video=document.createElement('video');video.src=payload.data;video.controls=true;video.playsInline=true;video.preload='metadata';video.style.cssText='display:block;width:min(100%,360px);max-height:420px;border-radius:9px;background:#111';t.append(video)}else if(payload?.type==='document'&&typeof payload.data==='string'&&/^data:/i.test(payload.data)){const a=document.createElement('a');a.href=payload.data;a.download=payload.name||'nova-belge';a.textContent='📄 '+(payload.name||'Belgeyi indir');a.style.cssText='display:block;padding:12px;color:#087e72;font-weight:600';t.append(a)}else{const loc=String(text).match(/^📍 Konumum: (https:\/\/maps\.google\.com\/\?q=[0-9.,-]+)$/);if(loc){t.append(document.createTextNode('📍 Konumum: '));const a=document.createElement('a');a.href=loc[1];a.target='_blank';a.rel='noopener noreferrer';a.textContent='Haritada aç';t.append(a)}else t.textContent=text}const s=document.createElement('div');s.className='stamp';s.textContent=at?new Date(at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'';if(mine&&deliveredAt){const ticks=document.createElement('span');ticks.className='nova-delivery-ticks';ticks.textContent=' ✓✓';ticks.setAttribute('aria-label','Teslim edildi');s.append(ticks)}d.append(t,s);$('chatlog').append(d);$('chatlog').scrollTop=$('chatlog').scrollHeight};
-const saveMessage=(name,item)=>{let list=readLocal(name);let attachment=false;try{const p=JSON.parse(item.text);attachment=(p?.type==='video'||p?.type==='document')&&typeof p.data==='string';if(attachment)attachmentCache.set(item.id,item)}catch{}if(list.some(x=>x.id===item.id)){if(attachment&&peer===name)render();return true}let stored=item;if(attachment)stored={...item,text:JSON.parse(item.text).type==='video'?'📹 Video mesajı':'📄 '+(JSON.parse(item.text).name||'Belge')};list.push(stored);let saved=writeLocalHistory(name,list.slice(-2000));if(!saved)saved=writeLocalHistory(name,list.slice(-100));if(!saved){console.warn('NOVA: encrypted local storage unavailable; message remains pending on server.');return false}void renderConversations();if(peer===name)render();return true};
-const receive=async p=>{try{if(!privateKey){console.warn('NOVA: mesajı açmak için kurtarma anahtarı gerekli.');return false}const clear=sodium.crypto_box_seal_open(unb64(p.ciphertext),unb64(me.publicKey),privateKey);if(!clear)throw Error('Mesaj çözülemedi.');const saved=saveMessage(p.from,{id:p.id,text:sodium.to_string(clear),mine:false,createdAt:p.createdAt});if(!saved)return false;if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'ack',id:p.id}));else await api('/messages/'+p.id+'/ack',{},'POST');return true}catch(e){console.error('NOVA receive',e);return false}};
+const bubble=(text,mine,at,deliveredAt)=>{const d=document.createElement('div');d.className='bubble'+(mine?' mine':'');const t=document.createElement('div');let payload=null;try{payload=JSON.parse(text)}catch{}if(['image','video','audio','document'].includes(payload?.type)&&payload.mediaId&&payload.key&&payload.nonce){const loading=document.createElement('div');loading.className='stamp';loading.textContent='Şifreli medya yükleniyor…';t.append(loading);void loadEncryptedMedia(payload,t)}else if(payload?.type==='image'&&typeof payload.data==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(payload.data)){const img=document.createElement('img');img.src=payload.data;img.alt='Gönderilen fotoğraf';img.loading='lazy';img.style.cssText='display:block;max-width:min(100%,320px);max-height:420px;border-radius:9px;object-fit:contain';t.append(img)}else if(payload?.type==='video'&&typeof payload.data==='string'&&/^data:video\/[a-z0-9.+-]+;base64,/i.test(payload.data)){const video=document.createElement('video');video.src=payload.data;video.controls=true;video.playsInline=true;video.preload='metadata';video.style.cssText='display:block;width:min(100%,360px);max-height:420px;border-radius:9px;background:#111';t.append(video)}else if(payload?.type==='document'&&typeof payload.data==='string'&&/^data:/i.test(payload.data)){const a=document.createElement('a');a.href=payload.data;a.download=payload.name||'naber-belge';a.textContent='📄 '+(payload.name||'Belgeyi indir');a.style.cssText='display:block;padding:12px;color:#087e72;font-weight:600';t.append(a)}else{const loc=String(text).match(/^📍 Konumum: (https:\/\/maps\.google\.com\/\?q=[0-9.,-]+)$/);if(loc){t.append(document.createTextNode('📍 Konumum: '));const a=document.createElement('a');a.href=loc[1];a.target='_blank';a.rel='noopener noreferrer';a.textContent='Haritada aç';t.append(a)}else t.textContent=text}const s=document.createElement('div');s.className='stamp';s.textContent=at?new Date(at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'';if(mine&&deliveredAt){const ticks=document.createElement('span');ticks.className='nova-delivery-ticks';ticks.textContent=' ✓✓';ticks.setAttribute('aria-label','Teslim edildi');s.append(ticks)}d.append(t,s);$('chatlog').append(d);$('chatlog').scrollTop=$('chatlog').scrollHeight};
+const saveMessage=(name,item)=>{let list=readLocal(name);let attachment=false;try{const p=JSON.parse(item.text);attachment=(p?.type==='video'||p?.type==='document')&&typeof p.data==='string';if(attachment)attachmentCache.set(item.id,item)}catch{}if(list.some(x=>x.id===item.id)){if(attachment&&peer===name)render();return true}let stored=item;if(attachment)stored={...item,text:JSON.parse(item.text).type==='video'?'📹 Video mesajı':'📄 '+(JSON.parse(item.text).name||'Belge')};list.push(stored);let saved=writeLocalHistory(name,list.slice(-2000));if(!saved)saved=writeLocalHistory(name,list.slice(-100));if(!saved){console.warn('Naber: encrypted local storage unavailable; message remains pending on server.');return false}void renderConversations();if(peer===name)render();return true};
+const receive=async p=>{try{if(!privateKey){console.warn('Naber: mesajı açmak için kurtarma anahtarı gerekli.');return false}const clear=sodium.crypto_box_seal_open(unb64(p.ciphertext),unb64(me.publicKey),privateKey);if(!clear)throw Error('Mesaj çözülemedi.');const saved=saveMessage(p.from,{id:p.id,text:sodium.to_string(clear),mine:false,createdAt:p.createdAt});if(!saved)return false;if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'ack',id:p.id}));else await api('/messages/'+p.id+'/ack',{},'POST');return true}catch(e){console.error('Naber receive',e);return false}};
 const sync=async()=>{if(!token)return;try{const d=await api('/messages/pending',undefined,'GET');for(const m of d.messages||[])await receive({id:m.id,from:m.sender,ciphertext:m.ciphertext,createdAt:m.createdAt});void renderConversations()}catch(e){console.warn(e)}};
 function connect(){if(ws)ws.close();const socket=ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?token='+encodeURIComponent(token));ws.onmessage=e=>{try{const p=JSON.parse(e.data);if(p.type==='message')void receive(p);else if(p.type==='group_message'&&p.groupId===activeGroup&&p.from!==me.username){try{const clear=sodium.crypto_box_seal_open(unb64(p.ciphertext),unb64(me.publicKey),privateKey);if(clear){groupMessages.push({id:p.id,text:sodium.to_string(clear),mine:false,sender:p.from,createdAt:p.createdAt});renderGroupMessages()}}catch(e){console.warn('Group decrypt',e)}}else if(p.type==='call_signal')void handleCallSignal(p)}catch{}};ws.onopen=()=>void sync();ws.onclose=()=>{if(ws===socket&&token)setTimeout(()=>{if(ws===socket&&token)connect()},3000)};if(syncTimer)clearInterval(syncTimer);syncTimer=setInterval(()=>void sync(),12000)};
 
-// NOVA audio/video calling: WebRTC media with authenticated WebSocket signaling.
+// Naber audio/video calling: WebRTC media with authenticated WebSocket signaling.
 let callPc=null,callStream=null,callPeer=null,callRole=null,pendingOffer=null,pendingMedia="audio",callMediaType="audio",queuedIce=[],localIce=[],descriptionSent=false,callAttempt=0;
 const callPanel=$('callPanel'),callStatus=$('callStatus'),acceptCall=$('acceptCall'),declineCall=$('declineCall'),endCall=$('endCall');
 const signal=(type,payload={})=>{if(!ws||ws.readyState!==WebSocket.OPEN)throw Error('Bağlantı kurulamadı. Birkaç saniye sonra tekrar deneyin.');ws.send(JSON.stringify({type:'call_signal',to:callPeer,signal:{type,...payload}}))};
@@ -1069,7 +1069,7 @@ voiceButton.onclick=async()=>{
    release();
    if(!recording.send||token!==target.sessionToken||!chunks.length)return;
    const type=recorder.mimeType.split(';')[0],extension=type==='audio/mp4'?'m4a':type==='audio/ogg'?'ogg':'webm';
-   const file=new File(chunks,['nova-ses',extension].join('.'),{type});
+   const file=new File(chunks,['naber-ses',extension].join('.'),{type});
    void sendEncryptedMedia(file,'audio',target).catch(error=>showMsg('Sesli mesaj gönderilemedi: '+error.message,true));
   };
   recorder.start();
@@ -1117,13 +1117,13 @@ $('accountProfile').onclick=()=>{accountMenu.classList.add('hidden');$('topRight
 $('logout').onclick=async()=>{stopVoice(false);await endVoiceCall(true);try{await api('/logout',{})}catch{}token='';me=null;privateKey=null;localStorage.removeItem('nova_token');location.reload()};
 async function restoreSession(){
  let t='',u='';
- try{t=localStorage.getItem('nova_token')||'';u=localStorage.getItem('nova_user')||''}catch(e){console.warn('NOVA storage unavailable',e);return}
+ try{t=localStorage.getItem('nova_token')||'';u=localStorage.getItem('nova_user')||''}catch(e){console.warn('Naber storage unavailable',e);return}
  if(!t||!u)return;
  token=t;
  try{
   const d=await api('/me',undefined,'GET');
   let secret=null;
-  try{await sodium.ready;const saved=localStorage.getItem('nova_private_'+u);if(saved)secret=unb64(saved)}catch(e){console.warn('NOVA local key unavailable',e)}
+  try{await sodium.ready;const saved=localStorage.getItem('nova_private_'+u);if(saved)secret=unb64(saved)}catch(e){console.warn('Naber local key unavailable',e)}
   if(!secret){
    // A valid login session is not enough to decrypt messages. Never open the chat
    // without its private key: return to the normal login screen so the password
@@ -1140,7 +1140,7 @@ async function restoreSession(){
   $('keyUnlockPanel')?.classList.add('hidden');
   $('appMsg').classList.add('hidden');
  }catch(e){
-  console.warn('NOVA session restore failed; saved token retained',e);
+  console.warn('Naber session restore failed; saved token retained',e);
   const expired=/401|Oturum geçersiz|Oturum gerekli|süresi dolmuş/i.test(String(e.message||e));
   if(expired){try{localStorage.removeItem('nova_token')}catch{}token='';}
   else showMsg('Oturum bilgisi korundu ancak sunucuya şu an ulaşılamıyor. İnternet bağlantısı geldiğinde otomatik yeniden denenecek.',true);

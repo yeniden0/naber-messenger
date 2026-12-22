@@ -134,7 +134,7 @@ export default function Home() {
       if (wsRef.current?.readyState === WebSocket.OPEN) wsRef.current.send(JSON.stringify({ type: 'ack', id: packet.id }));
       else await api(`/api/messages/${packet.id}/ack`, undefined, 'POST');
     } catch (error: any) {
-      console.warn('NOVA incoming message:', error?.message || error);
+      console.warn('Naber incoming message:', error?.message || error);
     }
   }, [api]);
 
@@ -144,7 +144,7 @@ export default function Home() {
     try {
       const result = await api('/api/messages/pending', undefined, 'GET');
       for (const item of result.messages || []) await receivePacket({ ...item, from: item.sender });
-    } catch (error) { console.warn('NOVA sync:', error); }
+    } catch (error) { console.warn('Naber sync:', error); }
     finally { busyRef.current = false; }
   }, [api, receivePacket]);
 
@@ -156,7 +156,7 @@ export default function Home() {
     wsRef.current = socket;
     socket.onmessage = event => {
       try { const packet = JSON.parse(String(event.data)); if (packet.type === 'message') void receivePacket(packet); }
-      catch (error) { console.warn('NOVA socket packet:', error); }
+      catch (error) { console.warn('Naber socket packet:', error); }
     };
     socket.onopen = () => { void syncPending(); };
     socket.onerror = () => { /* Bağlantı yoksa bekleyen mesajlar sonraki eşitlemede alınır. */ };

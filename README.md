@@ -1,6 +1,6 @@
-# NOVA Messenger — iOS / Android MVP
+# Naber — iOS / Android MVP
 
-NOVA; telefon numarası ve e-posta olmadan, kullanıcı adı ve parola ile çalışan bir mesajlaşma MVP'sidir. Mobil istemci Expo / React Native, sunucu Node.js / Express / WebSocket ve PostgreSQL kullanır.
+Naber, telefon numarası ve e-posta olmadan, kullanıcı adı ve parola ile çalışan bir mesajlaşma MVP'sidir. Mobil istemci Expo / React Native, sunucu Node.js / Express / WebSocket ve PostgreSQL kullanır.
 
 ## Bu pakette bulunanlar
 
