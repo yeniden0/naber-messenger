@@ -1,0 +1,36 @@
+name: Verify Naber Expo GitHub link
+on:
+  push:
+    branches:
+      - codex/naber-branding
+    paths:
+      - ".github/workflows/naber-expo-link-check.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --global eas-cli
+      - name: Check both project links
+        shell: bash
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CI: "true"
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          mkdir -p "$RUNNER_TEMP/naber-link-check"
+          cd "$RUNNER_TEMP/naber-link-check"
+          git init -q
+          printf '%s\n' '{"name":"naber-messenger","version":"1.1.0","private":true,"dependencies":{"expo":"~54.0.0"}}' > package.json
+          printf '%s\n' '{"expo":{"name":"Naber","slug":"naber-messenger","owner":"mesutmfs-team","extra":{"eas":{"projectId":"0a88da32-cd74-4424-8731-3c32bc7dcbcd"}}}}' > app.json
+          echo "NEW PROJECT:"
+          eas integrations:github:status --non-interactive
+          printf '%s\n' '{"expo":{"name":"Naber","slug":"nova-messenger","owner":"mesutmfs-team","extra":{"eas":{"projectId":"9b39ecc9-ed9b-4872-bda1-10040b9359f6"}}}}' > app.json
+          echo "OLD PROJECT:"
+          eas integrations:github:status --non-interactive
