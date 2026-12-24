@@ -2,7 +2,7 @@
   "expo": {
     "name": "Naber",
     "icon": "./assets/nbr-icon.png",
-    "slug": "nova-messenger",
+    "slug": "naber-messenger",
     "scheme": "naber",
     "version": "1.1.0",
     "orientation": "portrait",
@@ -54,7 +54,7 @@
     "owner": "mesutmfs-team",
     "extra": {
       "eas": {
-        "projectId": "9b39ecc9-ed9b-4872-bda1-10040b9359f6"
+        "projectId": "0a88da32-cd74-4424-8731-3c32bc7dcbcd"
       }
     }
   }
