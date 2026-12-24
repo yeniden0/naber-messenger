@@ -34,9 +34,17 @@ jobs:
           (async()=>{
             const old=await read('@mesutmfs-team/nova-messenger'), next=await read('@mesutmfs-team/naber-messenger');
             if(old.id!=='9b39ecc9-ed9b-4872-bda1-10040b9359f6'||next.id!=='0a88da32-cd74-4424-8731-3c32bc7dcbcd'||old.iosAppCredentials.length!==1||next.iosAppCredentials.length!==1)throw Error('Unexpected project or signing container');
-            const o=old.iosAppCredentials[0],n=next.iosAppCredentials[0],k=o.appStoreConnectApiKeyForSubmissions;
+            const o=old.iosAppCredentials[0],n=next.iosAppCredentials[0];
+            let k=o.appStoreConnectApiKeyForSubmissions;
             if(o.appleAppIdentifier.bundleIdentifier!=='com.nabermessenger.ios'||n.appleAppIdentifier.bundleIdentifier!==o.appleAppIdentifier.bundleIdentifier||o.appleAppIdentifier.id!==identifier||n.appleAppIdentifier.id!==identifier)throw Error('Bundle ID mismatch');
-            if(!k){console.log('Old project has no configured submission key; no changes.');return}
+            if(!k){
+              const inventory=await withErrorHandlingAsync(client.query('query EligibleTeamKeys($name:String!){account{byName(accountName:$name){appStoreConnectApiKeysPaginated(first:100){edges{node{id roles appleTeam{appleTeamIdentifier}}}pageInfo{hasNextPage}}}}}',{name:'mesutmfs-team'},{requestPolicy:'network-only',noRetry:true}).toPromise());
+              const page=inventory.account.byName.appStoreConnectApiKeysPaginated;
+              const eligible=page.edges.map(e=>e.node).filter(a=>a.appleTeam?.appleTeamIdentifier==='XM8X5TR9MH'&&a.roles?.some(r=>['ADMIN','APP_MANAGER'].includes(r)));
+              console.log('Suitable existing same-team submission keys:',eligible.length);
+              if(page.pageInfo.hasNextPage||eligible.length!==1){console.log('No unique suitable existing submission key; no changes.');return}
+              k=eligible[0];
+            }
             if(k.appleTeam?.appleTeamIdentifier!=='XM8X5TR9MH')throw Error('Existing key team mismatch');
             if(n.appStoreConnectApiKeyForSubmissions&&n.appStoreConnectApiKeyForSubmissions.id!==k.id)throw Error('New project already has different submission key; not overwriting');
             if(!n.appStoreConnectApiKeyForSubmissions){
@@ -44,7 +52,7 @@ jobs:
               await withErrorHandlingAsync(client.mutation(mutation,{credentialId:n.id,keyId:k.id},{noRetry:true}).toPromise());
             }
             const [a,b]=await Promise.all([read('@mesutmfs-team/naber-messenger'),read('@mesutmfs-team/nova-messenger')]);
-            if(a.iosAppCredentials[0]?.appStoreConnectApiKeyForSubmissions?.id!==k.id||b.iosAppCredentials[0]?.appStoreConnectApiKeyForSubmissions?.id!==k.id)throw Error('Final reference verification failed');
-            console.log('Existing same-app App Store Connect submission access verified on both Expo projects. No private keys downloaded; old configuration retained.');
+            if(a.iosAppCredentials[0]?.appStoreConnectApiKeyForSubmissions?.id!==k.id||(o.appStoreConnectApiKeyForSubmissions&&b.iosAppCredentials[0]?.appStoreConnectApiKeyForSubmissions?.id!==k.id))throw Error('Final reference verification failed');
+            console.log('Existing same-team App Store Connect submission access verified on new Naber project. No private keys downloaded; old configuration retained.');
           })().catch(e=>{console.error('Submission access setup failed:',e.message);process.exitCode=1});
           EOF
