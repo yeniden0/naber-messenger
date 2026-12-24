@@ -38,7 +38,7 @@ jobs:
         working-directory: mobile
         run: npx expo config --type public
         env:
-          EXPO_PUBLIC_API_URL: https://nova-messenger-production-1bf435c7.up.railway.app
+          EXPO_PUBLIC_API_URL: https://naber-messenger-production-1bf435c7.up.railway.app
 
       - name: Normalize Expo token
         shell: bash
@@ -66,7 +66,7 @@ jobs:
         working-directory: mobile
         run: eas build --platform ios --profile testflight --non-interactive --wait --json > eas-build.json
         env:
-          EXPO_PUBLIC_API_URL: https://nova-messenger-production-1bf435c7.up.railway.app
+          EXPO_PUBLIC_API_URL: https://naber-messenger-production-1bf435c7.up.railway.app
 
       - name: Download generated IPA
         working-directory: mobile

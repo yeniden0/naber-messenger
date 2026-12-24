@@ -34,4 +34,4 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx expo export --platform ios --platform android
         env:
-          EXPO_PUBLIC_API_URL: https://nova-messenger-production-1bf435c7.up.railway.app
+          EXPO_PUBLIC_API_URL: https://naber-messenger-production-1bf435c7.up.railway.app

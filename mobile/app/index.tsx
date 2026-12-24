@@ -158,7 +158,7 @@ export default function Home() {
       const payload = JSON.parse(item.text);
       if (!['image','video','audio','document'].includes(payload?.type) || !payload.mediaId || !payload.key || !payload.nonce || mediaUris[item.id]) return;
       const metadata = await api('/api/media/' + encodeURIComponent(payload.mediaId), undefined, 'GET');
-      const encryptedPath = (FileSystem.cacheDirectory || '') + 'nova-' + payload.mediaId + '.enc';
+      const encryptedPath = (FileSystem.cacheDirectory || '') + 'naber-' + payload.mediaId + '.enc';
       const downloaded = await FileSystem.downloadAsync(metadata.downloadUrl, encryptedPath);
       if (downloaded.status !== 200) throw new Error('Medya dosyası indirilemedi.');
       const encryptedBase64 = await FileSystem.readAsStringAsync(encryptedPath, { encoding: FileSystem.EncodingType.Base64 });
@@ -171,7 +171,7 @@ export default function Home() {
         : payload.type === 'audio' ? ({ 'audio/webm': '.webm', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/wav': '.wav' }[metadata.mimeType as string] || '.m4a')
         : payload.type === 'video' ? (metadata.mimeType === 'video/webm' ? '.webm' : '.mp4')
         : metadata.mimeType === 'image/png' ? '.png' : '.jpg';
-      const localPath = (FileSystem.cacheDirectory || '') + 'nova-' + payload.mediaId + extension;
+      const localPath = (FileSystem.cacheDirectory || '') + 'naber-' + payload.mediaId + extension;
       await FileSystem.writeAsStringAsync(localPath, sodium.to_base64(clear, sodium.base64_variants.ORIGINAL), { encoding: FileSystem.EncodingType.Base64 });
       setMediaUris(previous => ({ ...previous, [item.id]: localPath }));
     } catch (error: any) {
@@ -217,7 +217,7 @@ export default function Home() {
           ? await VideoCompressor.compress(asset.uri, { compressionMethod: 'auto', preserveMetadata: false }, () => {})
           : await ImageCompressor.compress(asset.uri, { compressionMethod: 'auto', maxWidth: 2560, maxHeight: 2560, quality: 0.85 });
         selected = {
-          uri, name: (asset.fileName || 'nova').replace(/\.[^.]+$/, '') + extension,
+          uri, name: (asset.fileName || 'naber').replace(/\.[^.]+$/, '') + extension,
           mime: kind === 'video' ? 'video/mp4' : 'image/jpeg',
           duration: asset.duration ? asset.duration / 1000 : undefined
         };
@@ -243,7 +243,7 @@ export default function Home() {
       const key = sodium.randombytes_buf(sodium.crypto_secretbox_KEYBYTES);
       const nonce = sodium.randombytes_buf(sodium.crypto_secretbox_NONCEBYTES);
       const encrypted = sodium.crypto_secretbox_easy(sourceBytes, nonce, key);
-      encryptedPath = (FileSystem.cacheDirectory || '') + 'nova-upload-' + initialized.id + '.bin';
+      encryptedPath = (FileSystem.cacheDirectory || '') + 'naber-upload-' + initialized.id + '.bin';
       await FileSystem.writeAsStringAsync(encryptedPath, sodium.to_base64(encrypted, sodium.base64_variants.ORIGINAL), { encoding: FileSystem.EncodingType.Base64 });
       const upload = await FileSystem.uploadAsync(API + '/api' + initialized.uploadPath, encryptedPath, {
         httpMethod: 'PUT',
@@ -874,7 +874,7 @@ export default function Home() {
         const parsed = new URL(rawUrl);
         let usernameFromLink = '';
 
-        if (parsed.protocol === 'nova:' && parsed.hostname === 'user') {
+        if (parsed.protocol === 'naber:' && parsed.hostname === 'user') {
           usernameFromLink = decodeURIComponent(
             parsed.pathname.replace(/^\//, '')
           ).trim();
@@ -1094,7 +1094,7 @@ export default function Home() {
 
       <View style={s.shareRow}>
         <Text style={s.small}>Kişisel bağlantın</Text>
-        <Pressable onPress={() => Share.share({ message: `Naber’de benimle sohbet et: ${APP_LINK_BASE ? `${APP_LINK_BASE}/u/${me?.username}` : `nova://user/${me?.username}`}` })}>
+        <Pressable onPress={() => Share.share({ message: `Naber’de benimle sohbet et: ${APP_LINK_BASE ? `${APP_LINK_BASE}/u/${me?.username}` : `naber://user/${me?.username}`}` })}>
           <Text style={s.link}>Paylaş</Text>
         </Pressable>
       </View>

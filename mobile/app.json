@@ -3,7 +3,7 @@
     "name": "Naber",
     "icon": "./assets/nbr-icon.png",
     "slug": "nova-messenger",
-    "scheme": "nova",
+    "scheme": "naber",
     "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -38,7 +38,7 @@
       "buildNumber": "1"
     },
     "android": {
-      "package": "com.nova.messenger",
+      "package": "com.naber.messenger",
       "versionCode": 1
     },
     "experiments": {

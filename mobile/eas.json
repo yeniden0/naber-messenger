@@ -8,7 +8,7 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://nova-messenger-production-1bf435c7.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://naber-messenger-production-1bf435c7.up.railway.app"
       }
     },
     "preview": {
@@ -21,21 +21,21 @@
         "simulator": true
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://nova-messenger-production-1bf435c7.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://naber-messenger-production-1bf435c7.up.railway.app"
       }
     },
     "testflight": {
       "distribution": "store",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://nova-messenger-production-1bf435c7.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://naber-messenger-production-1bf435c7.up.railway.app"
       }
     },
     "production": {
       "distribution": "store",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://nova-messenger-production-1bf435c7.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://naber-messenger-production-1bf435c7.up.railway.app"
       }
     },
     "googlePlayInternal": {
@@ -45,7 +45,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://nova-messenger-production-1bf435c7.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://naber-messenger-production-1bf435c7.up.railway.app"
       }
     }
   },

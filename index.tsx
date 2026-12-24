@@ -255,7 +255,7 @@ export default function Home() {
       try {
         const parsed = new URL(rawUrl);
         let usernameFromLink = '';
-        if (parsed.protocol === 'nova:' && parsed.hostname === 'user') usernameFromLink = decodeURIComponent(parsed.pathname.replace(/^\//, '')).trim();
+        if (parsed.protocol === 'naber:' && parsed.hostname === 'user') usernameFromLink = decodeURIComponent(parsed.pathname.replace(/^\//, '')).trim();
         else if (parsed.protocol === 'https:' && parsed.pathname.startsWith('/u/')) usernameFromLink = decodeURIComponent(parsed.pathname.slice(3)).trim();
         if (usernameFromLink) setPendingDeepLink(usernameFromLink);
       } catch { /* Geçersiz bağlantı yok sayılır. */ }
@@ -314,7 +314,7 @@ export default function Home() {
 
   return <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={s.top}><View><Text style={s.logo}>NBR</Text><Text style={s.small}>@{me.username}</Text></View><Pressable onPress={logout}><Text style={s.logout}>Çıkış</Text></Pressable></View>
-    <View style={s.shareRow}><Text style={s.small}>Kişisel bağlantın hazır</Text><Pressable onPress={() => Share.share({ message: `Naber’de benimle sohbet et: ${APP_LINK_BASE ? `${APP_LINK_BASE}/u/${me?.username}` : `nova://user/${me?.username}`}` })}><Text style={s.link}>Bağlantıyı paylaş</Text></Pressable></View>
+    <View style={s.shareRow}><Text style={s.small}>Kişisel bağlantın hazır</Text><Pressable onPress={() => Share.share({ message: `Naber’de benimle sohbet et: ${APP_LINK_BASE ? `${APP_LINK_BASE}/u/${me?.username}` : `naber://user/${me?.username}`}` })}><Text style={s.link}>Bağlantıyı paylaş</Text></Pressable></View>
     <View style={s.searchRow}><TextInput style={[s.input, { flex: 1, marginBottom: 0 }]} placeholder="Kullanıcı adıyla sohbet bul" autoCapitalize="none" value={target} onChangeText={setTarget}/><Pressable style={s.smallButton} onPress={() => openChat()}><Text style={s.buttonText}>Aç</Text></Pressable></View>
     {peer ? <><Text style={s.heading}>@{peer.username}</Text><ScrollView style={s.chat} contentContainerStyle={{ paddingBottom: 12 }}>{messages.map(item => <View key={item.id} style={[s.bubble, item.mine ? s.mine : s.theirs]}><Text style={s.messageText}>{item.text}</Text></View>)}</ScrollView><View style={s.sendRow}><TextInput style={[s.input, { flex: 1, marginBottom: 0 }]} placeholder="Mesaj yaz" value={draft} onChangeText={setDraft} multiline/><Pressable style={s.smallButton} onPress={send}><Text style={s.buttonText}>Gönder</Text></Pressable></View></> : <View style={s.empty}><Text style={s.body}>Sohbet başlatmak için kullanıcı adını yaz.</Text></View>}
     <Text style={s.note}>Mesajlar cihazında saklanır. Teslim edilmemiş şifreli mesajlar alıcı teslim alana kadar sunucuda bekler.</Text>

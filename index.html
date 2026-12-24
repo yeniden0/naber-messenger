@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff"><title>Naber — Mesajlaşma</title>
 
 <style>
-:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172b2a;background:#e9edef}*{box-sizing:border-box}body{margin:0;min-height:100vh}.shell{max-width:1120px;margin:auto;min-height:100vh;background:#fff;display:flex;flex-direction:column;box-shadow:0 0 35px #0001}.top{height:72px;background:#075e54;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 22px}.brand{font-size:25px;font-weight:850;letter-spacing:2px}.sub{font-size:12px;opacity:.8}.auth{width:min(430px,calc(100% - 32px));margin:8vh auto;padding:30px;border-radius:20px;background:#fff;box-shadow:0 12px 40px #102a2a16}.auth h1{margin:0 0 8px;font-size:26px}.muted{color:#71807e;font-size:14px;line-height:1.5}.tabs{display:flex;gap:5px;background:#f0f4f3;border-radius:12px;padding:4px;margin:22px 0}.tabs button{flex:1;background:transparent;color:#52615f;padding:10px 5px;margin:0}.tabs button.active{background:#fff;color:#075e54;box-shadow:0 1px 5px #0001}label{display:block;font-weight:650;font-size:13px;margin:15px 0 7px}input,textarea{width:100%;border:1px solid #d8e1df;border-radius:11px;padding:14px;font:inherit;outline:none;background:#fff}input:focus,textarea:focus{border-color:#128c7e;box-shadow:0 0 0 3px #128c7e18}button{border:0;border-radius:11px;padding:13px 17px;background:#128c7e;color:#fff;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.primary{width:100%;margin-top:20px}.notice{margin-top:14px;padding:12px;border-radius:10px;background:#e9f6f3;color:#075e54;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.notice.bad{background:#fff0f0;color:#a12c2c}.hidden{display:none!important}.layout{display:grid;grid-template-columns:330px 1fr;flex:1;min-height:calc(100vh - 72px)}.side{border-right:1px solid #e5ecea;display:flex;flex-direction:column}.nova-directory{display:flex;flex-direction:column;min-height:0;flex:1}.nova-directory-search{padding:8px 14px 12px}.nova-directory-search input{width:100%;box-sizing:border-box}.nova-directory-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 14px 10px;background:#fff;position:sticky;top:0;z-index:3}.nova-directory-tabs button{background:#edf1f4;color:#718896;border-radius:12px;padding:10px 2px;font-size:clamp(11px,2.8vw,14px);font-weight:700;white-space:nowrap;min-width:0}.nova-directory-tabs button.active{background:#38576a;color:#fff}.nova-directory-panel{display:none;min-height:0}.nova-directory-panel.active{display:block}.nova-directory-panel .conversation-list{display:block}.nova-directory-panel .topic-list{display:block}.profile{padding:18px;background:#f7faf9;display:flex;align-items:center;justify-content:space-between}.avatar{width:42px;height:42px;border-radius:50%;background:#d8f2ed;color:#087e72;display:grid;place-items:center;font-weight:800}.me{display:flex;align-items:center;gap:11px}.search{padding:13px;position:relative}.search input{background:#f4f7f6;border:0}.user-suggestions{position:absolute;z-index:20;left:13px;right:13px;top:calc(100% - 8px);max-height:260px;overflow:auto;background:#fff;border:1px solid #dfe9e6;border-radius:12px;box-shadow:0 8px 24px #102a2a18}.user-suggestion{display:block;width:100%;text-align:left;border-radius:0;background:#fff;color:#173b36;padding:13px 15px;border-bottom:1px solid #edf1f0}.user-suggestion:last-child{border-bottom:0}.user-suggestion:active{background:#e8f4f1}.user-suggestion small{display:block;color:#71807e;font-weight:400;margin-top:3px}.contact{padding:18px;border-top:1px solid #edf1f0;cursor:pointer}.contact:hover{background:#f5faf8}.conversation-list{overflow:auto;flex:1}.conv{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #edf1f0;cursor:pointer}.conv:hover{background:#f5faf8}.conv-avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#d8f2ed;color:#087e72;font-weight:800;flex:none}.conv-main{min-width:0;flex:1}.conv-main b,.conv-main span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.conv-main span{font-size:13px;color:#71807e;margin-top:3px}.conv-time{font-size:11px;color:#81908d}.back-chat{display:none;background:#e8f4f1;color:#087e72;padding:9px 12px;margin-right:8px}.chat{display:flex;flex-direction:column;min-width:0;background:#efeae2}.chathead{padding:15px 20px;background:#f7faf9;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e5ecea}.chatlog{flex:1;min-height:300px;max-height:calc(100vh - 220px);overflow:auto;padding:22px;background-color:#efeae2;background-image:radial-gradient(#d5cec4 0.6px,transparent .6px);background-size:14px 14px}.bubble{max-width:min(75%,560px);width:max-content;padding:10px 13px;margin:8px 0;border-radius:12px;background:#fff;box-shadow:0 1px 1px #0001;overflow-wrap:anywhere;white-space:pre-wrap}.mine{margin-left:auto;background:#d9fdd3}.stamp{font-size:10px;color:#75817e;margin-top:5px;text-align:right}.composer{display:flex;gap:10px;padding:14px;background:#f7faf9}.composer textarea{resize:none;max-height:120px}.composer button{min-width:86px}.empty{flex:1;display:grid;place-items:center;text-align:center;padding:30px;color:#6b7775}.foot{padding:15px;text-align:center;color:#81908d;font-size:12px}@media(max-width:720px){.layout{display:block;min-height:calc(100vh - 72px)}.side{display:flex;min-height:calc(100vh - 145px)}.chat{display:none;min-height:calc(100vh - 145px)}.layout.chat-open .side{display:none}.layout.chat-open .chat{display:flex}.back-chat{display:inline-block}.chatlog{max-height:calc(100vh - 205px)}.auth{margin:5vh auto}.top{height:62px}.layout{min-height:calc(100vh - 62px)}}
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172b2a;background:#e9edef}*{box-sizing:border-box}body{margin:0;min-height:100vh}.shell{max-width:1120px;margin:auto;min-height:100vh;background:#fff;display:flex;flex-direction:column;box-shadow:0 0 35px #0001}.top{height:72px;background:#075e54;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 22px}.brand{font-size:25px;font-weight:850;letter-spacing:2px}.sub{font-size:12px;opacity:.8}.auth{width:min(430px,calc(100% - 32px));margin:8vh auto;padding:30px;border-radius:20px;background:#fff;box-shadow:0 12px 40px #102a2a16}.auth h1{margin:0 0 8px;font-size:26px}.muted{color:#71807e;font-size:14px;line-height:1.5}.tabs{display:flex;gap:5px;background:#f0f4f3;border-radius:12px;padding:4px;margin:22px 0}.tabs button{flex:1;background:transparent;color:#52615f;padding:10px 5px;margin:0}.tabs button.active{background:#fff;color:#075e54;box-shadow:0 1px 5px #0001}label{display:block;font-weight:650;font-size:13px;margin:15px 0 7px}input,textarea{width:100%;border:1px solid #d8e1df;border-radius:11px;padding:14px;font:inherit;outline:none;background:#fff}input:focus,textarea:focus{border-color:#128c7e;box-shadow:0 0 0 3px #128c7e18}button{border:0;border-radius:11px;padding:13px 17px;background:#128c7e;color:#fff;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.primary{width:100%;margin-top:20px}.notice{margin-top:14px;padding:12px;border-radius:10px;background:#e9f6f3;color:#075e54;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}.notice.bad{background:#fff0f0;color:#a12c2c}.hidden{display:none!important}.layout{display:grid;grid-template-columns:330px 1fr;flex:1;min-height:calc(100vh - 72px)}.side{border-right:1px solid #e5ecea;display:flex;flex-direction:column}.naber-directory{display:flex;flex-direction:column;min-height:0;flex:1}.naber-directory-search{padding:8px 14px 12px}.naber-directory-search input{width:100%;box-sizing:border-box}.naber-directory-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 14px 10px;background:#fff;position:sticky;top:0;z-index:3}.naber-directory-tabs button{background:#edf1f4;color:#718896;border-radius:12px;padding:10px 2px;font-size:clamp(11px,2.8vw,14px);font-weight:700;white-space:nowrap;min-width:0}.naber-directory-tabs button.active{background:#38576a;color:#fff}.naber-directory-panel{display:none;min-height:0}.naber-directory-panel.active{display:block}.naber-directory-panel .conversation-list{display:block}.naber-directory-panel .topic-list{display:block}.profile{padding:18px;background:#f7faf9;display:flex;align-items:center;justify-content:space-between}.avatar{width:42px;height:42px;border-radius:50%;background:#d8f2ed;color:#087e72;display:grid;place-items:center;font-weight:800}.me{display:flex;align-items:center;gap:11px}.search{padding:13px;position:relative}.search input{background:#f4f7f6;border:0}.user-suggestions{position:absolute;z-index:20;left:13px;right:13px;top:calc(100% - 8px);max-height:260px;overflow:auto;background:#fff;border:1px solid #dfe9e6;border-radius:12px;box-shadow:0 8px 24px #102a2a18}.user-suggestion{display:block;width:100%;text-align:left;border-radius:0;background:#fff;color:#173b36;padding:13px 15px;border-bottom:1px solid #edf1f0}.user-suggestion:last-child{border-bottom:0}.user-suggestion:active{background:#e8f4f1}.user-suggestion small{display:block;color:#71807e;font-weight:400;margin-top:3px}.contact{padding:18px;border-top:1px solid #edf1f0;cursor:pointer}.contact:hover{background:#f5faf8}.conversation-list{overflow:auto;flex:1}.conv{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #edf1f0;cursor:pointer}.conv:hover{background:#f5faf8}.conv-avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#d8f2ed;color:#087e72;font-weight:800;flex:none}.conv-main{min-width:0;flex:1}.conv-main b,.conv-main span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.conv-main span{font-size:13px;color:#71807e;margin-top:3px}.conv-time{font-size:11px;color:#81908d}.back-chat{display:none;background:#e8f4f1;color:#087e72;padding:9px 12px;margin-right:8px}.chat{display:flex;flex-direction:column;min-width:0;background:#efeae2}.chathead{padding:15px 20px;background:#f7faf9;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e5ecea}.chatlog{flex:1;min-height:300px;max-height:calc(100vh - 220px);overflow:auto;padding:22px;background-color:#efeae2;background-image:radial-gradient(#d5cec4 0.6px,transparent .6px);background-size:14px 14px}.bubble{max-width:min(75%,560px);width:max-content;padding:10px 13px;margin:8px 0;border-radius:12px;background:#fff;box-shadow:0 1px 1px #0001;overflow-wrap:anywhere;white-space:pre-wrap}.mine{margin-left:auto;background:#d9fdd3}.stamp{font-size:10px;color:#75817e;margin-top:5px;text-align:right}.composer{display:flex;gap:10px;padding:14px;background:#f7faf9}.composer textarea{resize:none;max-height:120px}.composer button{min-width:86px}.empty{flex:1;display:grid;place-items:center;text-align:center;padding:30px;color:#6b7775}.foot{padding:15px;text-align:center;color:#81908d;font-size:12px}@media(max-width:720px){.layout{display:block;min-height:calc(100vh - 72px)}.side{display:flex;min-height:calc(100vh - 145px)}.chat{display:none;min-height:calc(100vh - 145px)}.layout.chat-open .side{display:none}.layout.chat-open .chat{display:flex}.back-chat{display:inline-block}.chatlog{max-height:calc(100vh - 205px)}.auth{margin:5vh auto}.top{height:62px}.layout{min-height:calc(100vh - 62px)}}
 .composer{display:block}.composer-row{display:flex;gap:8px;align-items:flex-end}.composer-row textarea{flex:1;min-width:0}.plus-btn{min-width:48px!important;width:48px;height:48px;border-radius:50%;font-size:30px;line-height:1;background:#e8f4f1;color:#087e72;padding:0}.attach-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 4px 4px}.attach-menu button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:76px;border-radius:14px;background:#e8f4f1;color:#245f57;font-size:25px;padding:10px 4px}.attach-menu button span{font-size:12px;font-weight:600}.attach-menu.hidden{display:none!important}.attach-menu:not(.hidden){display:grid!important}
 /* Naber Discover feed */
 .discover-compose{padding:12px;border-bottom:1px solid #e5ecea;background:#fff}
@@ -27,13 +27,13 @@
 .discover-comment-form input{min-width:0;padding:9px 11px;border-radius:20px;background:#f5f7f9}
 .discover-comment-form button{padding:8px 12px;border-radius:20px}
 @media(max-width:720px){.discover-feed{padding:8px}.discover-card-media{max-height:65vh}.discover-compose{padding:10px}}
-/* Naber turquoise status language */\n.nova-online-dot{position:absolute;width:11px;height:11px;border:2px solid #fff;border-radius:50%;background:#20b8b0;right:0;bottom:0;box-shadow:0 0 0 1px #20b8b033}.conv-avatar{position:relative}.nova-unread-count{background:#20b8b0;color:#fff;border-radius:999px;min-width:22px;height:22px;padding:2px 7px;display:grid;place-items:center;font-size:11px;font-weight:800}.conv.has-unread .conv-main b{color:#159f9a;font-weight:800}.conv.has-unread .conv-main span{color:#159f9a;font-weight:650}.nova-delivery-ticks{color:#20b8b0;font-weight:800;letter-spacing:-2px}\n/* Naber responsive chat refresh */
+/* Naber turquoise status language */\n.naber-online-dot{position:absolute;width:11px;height:11px;border:2px solid #fff;border-radius:50%;background:#20b8b0;right:0;bottom:0;box-shadow:0 0 0 1px #20b8b033}.conv-avatar{position:relative}.naber-unread-count{background:#20b8b0;color:#fff;border-radius:999px;min-width:22px;height:22px;padding:2px 7px;display:grid;place-items:center;font-size:11px;font-weight:800}.conv.has-unread .conv-main b{color:#159f9a;font-weight:800}.conv.has-unread .conv-main span{color:#159f9a;font-weight:650}.naber-delivery-ticks{color:#20b8b0;font-weight:800;letter-spacing:-2px}\n/* Naber responsive chat refresh */
 .shell{background:#f8fbfa}
 .top{background:linear-gradient(120deg,#075e54,#087f72);padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
 .chat{background:#f4f1e9}
 .chathead{gap:12px;min-width:0}
 .chathead>div:first-child{min-width:0;flex:1}
-#chatTitle{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#topicAddMembers .nova-icon-svg,#shareLink .nova-icon-svg{width:25px;height:25px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#chatTitle{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#topicAddMembers .naber-icon-svg,#shareLink .naber-icon-svg{width:25px;height:25px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .chathead>div:last-child{flex:none;align-items:center}
 .chathead>div:last-child button{min-height:44px;white-space:nowrap}
 .chatlog{padding:20px clamp(12px,3vw,26px)}
@@ -97,53 +97,53 @@ body:has(#app.chat-open)>.shell>footer{display:none}
 
 /* iOS keyboard: size the chat to the actually visible viewport */
 html,body{height:100%;min-height:0}
-body:has(#app.chat-open){height:var(--nova-visible-height,100dvh);min-height:0;overflow:hidden}
-.shell:has(#app.chat-open){height:var(--nova-visible-height,100dvh);min-height:0;overflow:hidden}
-#app.chat-open{height:calc(var(--nova-visible-height,100dvh) - 66px);min-height:0;overflow:hidden}
+body:has(#app.chat-open){height:var(--naber-visible-height,100dvh);min-height:0;overflow:hidden}
+.shell:has(#app.chat-open){height:var(--naber-visible-height,100dvh);min-height:0;overflow:hidden}
+#app.chat-open{height:calc(var(--naber-visible-height,100dvh) - 66px);min-height:0;overflow:hidden}
 #app.chat-open .chat{height:100%;min-height:0;max-height:100%;overflow:hidden}
 #app.chat-open .chatlog{min-height:0;max-height:none;flex:1 1 0;overflow-y:auto}
 #app.chat-open .composer{flex:0 0 auto;margin-top:0}
 @media(max-width:720px){
- #app.chat-open{height:calc(var(--nova-visible-height,100dvh) - 66px)}
+ #app.chat-open{height:calc(var(--naber-visible-height,100dvh) - 66px)}
  #app.chat-open .chat{min-height:0}
 }
 
 /* Naber calm minimal identity */
 :root{
   color-scheme:light;
-  --nova-ink:#263746;
-  --nova-muted:#71808a;
-  --nova-accent:#6f8994;
-  --nova-accent-soft:#eaf0f2;
-  --nova-line:#e5eaed;
-  --nova-page:#f7f8fa;
+  --naber-ink:#263746;
+  --naber-muted:#71808a;
+  --naber-accent:#6f8994;
+  --naber-accent-soft:#eaf0f2;
+  --naber-line:#e5eaed;
+  --naber-page:#f7f8fa;
 }
-html,body{background:var(--nova-page);color:var(--nova-ink)}
+html,body{background:var(--naber-page);color:var(--naber-ink)}
 .shell{background:#fff;box-shadow:0 0 32px rgba(38,55,70,.06)}
-.top{background:#fff!important;color:var(--nova-ink)!important;border-bottom:1px solid var(--nova-line)}
-.top .sub{color:var(--nova-muted);opacity:1}
-button{background:var(--nova-accent);color:#fff}
+.top{background:#fff!important;color:var(--naber-ink)!important;border-bottom:1px solid var(--naber-line)}
+.top .sub{color:var(--naber-muted);opacity:1}
+button{background:var(--naber-accent);color:#fff}
 .tabs{background:#f2f4f6}
-.tabs button{background:transparent;color:var(--nova-muted)}
-.tabs button.active{background:#fff;color:var(--nova-ink)}
-input:focus,textarea:focus{border-color:var(--nova-accent);box-shadow:0 0 0 3px rgba(111,137,148,.13)}
-.notice{background:var(--nova-accent-soft);color:var(--nova-ink)}
+.tabs button{background:transparent;color:var(--naber-muted)}
+.tabs button.active{background:#fff;color:var(--naber-ink)}
+input:focus,textarea:focus{border-color:var(--naber-accent);box-shadow:0 0 0 3px rgba(111,137,148,.13)}
+.notice{background:var(--naber-accent-soft);color:var(--naber-ink)}
 .notice.bad{background:#fbefef;color:#963f3f}
 .profile,.chathead,.composer{background:#fff}
-.side{border-color:var(--nova-line)}
-.avatar,.conv-avatar{background:var(--nova-accent-soft);color:var(--nova-ink)}
+.side{border-color:var(--naber-line)}
+.avatar,.conv-avatar{background:var(--naber-accent-soft);color:var(--naber-ink)}
 .search input{background:#f5f7f8}
-.user-suggestions{border-color:var(--nova-line)}
-.user-suggestion{color:var(--nova-ink);border-color:var(--nova-line)}
+.user-suggestions{border-color:var(--naber-line)}
+.user-suggestion{color:var(--naber-ink);border-color:var(--naber-line)}
 .user-suggestion:active,.contact:hover,.conv:hover{background:#f6f8f9}
-.back-chat,.plus-btn,.attach-menu button{background:var(--nova-accent-soft)!important;color:var(--nova-ink)!important}
+.back-chat,.plus-btn,.attach-menu button{background:var(--naber-accent-soft)!important;color:var(--naber-ink)!important}
 .chat{background:#f7f8fa}
 .chatlog{background-color:#f7f8fa!important;background-image:none!important}
-.bubble{background:#fff;color:var(--nova-ink);border:1px solid #edf0f2;box-shadow:0 1px 2px rgba(38,55,70,.04)}
+.bubble{background:#fff;color:var(--naber-ink);border:1px solid #edf0f2;box-shadow:0 1px 2px rgba(38,55,70,.04)}
 .mine{background:#eaf0f2;border-color:#e0e8eb}
-.stamp,.conv-time,.muted,.conv-main span,.foot{color:var(--nova-muted)}
+.stamp,.conv-time,.muted,.conv-main span,.foot{color:var(--naber-muted)}
 .composer-row textarea{background:#fff;border-color:#dfe5e8}
-.composer-row #send,.send-fallback{background:var(--nova-accent)!important;color:#fff!important}
+.composer-row #send,.send-fallback{background:var(--naber-accent)!important;color:#fff!important}
 .attach-menu button{border:1px solid #e2e9ec}
 @media(prefers-color-scheme:dark){:root{color-scheme:light}}
 
@@ -192,7 +192,7 @@ input:focus,textarea:focus{border-color:var(--nova-accent);box-shadow:0 0 0 3px 
 #attachMenu{background:#fff;border-top:1px solid #e8edf0;padding:10px 0 2px}
 #attachMenu button{background:#f3f5f6!important;color:#34495a!important;border:1px solid #e7ecef;border-radius:14px}
 @media(max-width:720px){
- .layout.chat-open{height:calc(var(--nova-visible-height,100dvh) - 66px);min-height:0;grid-template-columns:1fr;overflow:hidden}
+ .layout.chat-open{height:calc(var(--naber-visible-height,100dvh) - 66px);min-height:0;grid-template-columns:1fr;overflow:hidden}
  .layout.chat-open .side{display:none}
  .layout.chat-open .chat{display:flex;height:100%;min-height:0;overflow:hidden}
  .layout.chat-open .chathead{flex:none;padding:10px 11px}
@@ -206,56 +206,56 @@ input:focus,textarea:focus{border-color:var(--nova-accent);box-shadow:0 0 0 3px 
 /* Naber Figma mobile design system — applied to the live web client */
 :root{
  color-scheme:light;
- --nova-ink:#263746;
- --nova-muted:#7b8794;
- --nova-accent:#8798a8;
- --nova-line:#e5eaf0;
- --nova-surface:#f4f6f8;
- --nova-soft:#edf1f4;
- --nova-white:#fff;
+ --naber-ink:#263746;
+ --naber-muted:#7b8794;
+ --naber-accent:#8798a8;
+ --naber-line:#e5eaf0;
+ --naber-surface:#f4f6f8;
+ --naber-soft:#edf1f4;
+ --naber-white:#fff;
  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
- color:var(--nova-ink);
- background:var(--nova-white)
+ color:var(--naber-ink);
+ background:var(--naber-white)
 }
-html,body{background:#fff;color:var(--nova-ink)}
+html,body{background:#fff;color:var(--naber-ink)}
 .shell{background:#fff;box-shadow:none}
-.top{background:#fff!important;color:var(--nova-ink)!important;border-bottom:1px solid var(--nova-line);box-shadow:none}
-.brand{color:var(--nova-ink);letter-spacing:2.2px;font-weight:800}
-.sub{color:var(--nova-muted);opacity:1}
-button{background:var(--nova-ink);color:#fff;border-radius:14px}
+.top{background:#fff!important;color:var(--naber-ink)!important;border-bottom:1px solid var(--naber-line);box-shadow:none}
+.brand{color:var(--naber-ink);letter-spacing:2.2px;font-weight:800}
+.sub{color:var(--naber-muted);opacity:1}
+button{background:var(--naber-ink);color:#fff;border-radius:14px}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #8798a855;outline-offset:2px}
-input,textarea{border:1px solid #dce3e9;background:#fff;color:var(--nova-ink);border-radius:14px}
-input:focus,textarea:focus{border-color:var(--nova-accent);box-shadow:0 0 0 3px #8798a81c}
-.auth{border:1px solid var(--nova-line);border-radius:24px;box-shadow:0 16px 48px #2637460d;background:#fff}
-.auth h1{color:var(--nova-ink);letter-spacing:-.6px}
-.muted,.conv-time,.foot{color:var(--nova-muted)}
-.tabs{background:var(--nova-surface);border-radius:14px}
-.tabs button{color:var(--nova-muted);background:transparent}
-.tabs button.active{color:var(--nova-ink);background:#fff;box-shadow:0 1px 5px #26374612}
+input,textarea{border:1px solid #dce3e9;background:#fff;color:var(--naber-ink);border-radius:14px}
+input:focus,textarea:focus{border-color:var(--naber-accent);box-shadow:0 0 0 3px #8798a81c}
+.auth{border:1px solid var(--naber-line);border-radius:24px;box-shadow:0 16px 48px #2637460d;background:#fff}
+.auth h1{color:var(--naber-ink);letter-spacing:-.6px}
+.muted,.conv-time,.foot{color:var(--naber-muted)}
+.tabs{background:var(--naber-surface);border-radius:14px}
+.tabs button{color:var(--naber-muted);background:transparent}
+.tabs button.active{color:var(--naber-ink);background:#fff;box-shadow:0 1px 5px #26374612}
 .notice{background:#edf3f6;color:#42596b;border:1px solid #e0e8ee;border-radius:14px}
 .notice.bad{background:#fbefef;color:#984b50;border-color:#f3dddd}
-.profile,.chathead{background:#fff;border-bottom:1px solid var(--nova-line)}
-.avatar,.conv-avatar{background:var(--nova-soft);color:var(--nova-ink)}
-.search input{background:var(--nova-surface);border:1px solid transparent;border-radius:14px}
-.user-suggestions{border-color:var(--nova-line);border-radius:14px}
-.user-suggestion{color:var(--nova-ink);border-color:var(--nova-line)}
-.user-suggestion:active,.contact:hover,.conv:hover{background:var(--nova-surface)}
-.contact{color:var(--nova-ink)!important;background:var(--nova-surface)!important;border:0;border-radius:14px!important;margin:8px 12px;padding:14px}
-.conv{border-color:var(--nova-line);padding:15px 18px}
-.conv-main span{color:var(--nova-muted)}
+.profile,.chathead{background:#fff;border-bottom:1px solid var(--naber-line)}
+.avatar,.conv-avatar{background:var(--naber-soft);color:var(--naber-ink)}
+.search input{background:var(--naber-surface);border:1px solid transparent;border-radius:14px}
+.user-suggestions{border-color:var(--naber-line);border-radius:14px}
+.user-suggestion{color:var(--naber-ink);border-color:var(--naber-line)}
+.user-suggestion:active,.contact:hover,.conv:hover{background:var(--naber-surface)}
+.contact{color:var(--naber-ink)!important;background:var(--naber-surface)!important;border:0;border-radius:14px!important;margin:8px 12px;padding:14px}
+.conv{border-color:var(--naber-line);padding:15px 18px}
+.conv-main span{color:var(--naber-muted)}
 .chat{background:#fff}
-.chathead{border-color:var(--nova-line)}
-.chathead button,.back-chat{background:var(--nova-soft)!important;color:var(--nova-ink)!important}
+.chathead{border-color:var(--naber-line)}
+.chathead button,.back-chat{background:var(--naber-soft)!important;color:var(--naber-ink)!important}
 .chatlog{background:#fff!important;background-image:none!important}
-.bubble{background:var(--nova-surface);color:var(--nova-ink);border:1px solid #e9edf1;box-shadow:none;border-radius:18px}
+.bubble{background:var(--naber-surface);color:var(--naber-ink);border:1px solid #e9edf1;box-shadow:none;border-radius:18px}
 .bubble.mine{background:#e9eef2;border-color:#e1e7ec}
-.stamp{color:var(--nova-muted)}
-.composer,#app.chat-open .composer{background:#fff;border-top:1px solid var(--nova-line)}
-.composer-row textarea,#app.chat-open .composer-row textarea{background:#fff;border:1px solid #dce3e9;border-radius:28px;box-shadow:0 2px 10px #2637460c;color:var(--nova-ink)}
-.plus-btn,#app.chat-open .plus-btn{background:var(--nova-soft)!important;color:var(--nova-ink)!important}
-.send-fallback,.composer-row #send,#app.chat-open .composer-row #send{background:var(--nova-ink)!important;color:#fff!important;border-radius:28px}
-.attach-menu button{background:var(--nova-soft);color:var(--nova-ink);border:1px solid #e5eaf0}
-.empty{color:var(--nova-muted)}
+.stamp{color:var(--naber-muted)}
+.composer,#app.chat-open .composer{background:#fff;border-top:1px solid var(--naber-line)}
+.composer-row textarea,#app.chat-open .composer-row textarea{background:#fff;border:1px solid #dce3e9;border-radius:28px;box-shadow:0 2px 10px #2637460c;color:var(--naber-ink)}
+.plus-btn,#app.chat-open .plus-btn{background:var(--naber-soft)!important;color:var(--naber-ink)!important}
+.send-fallback,.composer-row #send,#app.chat-open .composer-row #send{background:var(--naber-ink)!important;color:#fff!important;border-radius:28px}
+.attach-menu button{background:var(--naber-soft);color:var(--naber-ink);border:1px solid #e5eaf0}
+.empty{color:var(--naber-muted)}
 .foot{background:#fff}
 @media(max-width:720px){
  .top{height:66px;background:#fff!important;padding-top:env(safe-area-inset-top)}
@@ -350,26 +350,26 @@ button{font-family:inherit}
 
 
 /* Naber reference layout — mobile conversation and call screens */
-:root{--nova-ink:#263746;--nova-muted:#7d8791;--nova-accent:#6f8994;--nova-surface:#eef2f4;--nova-line:#dfe6e9}
-html,body{background:#fff;color:var(--nova-ink)}
+:root{--naber-ink:#263746;--naber-muted:#7d8791;--naber-accent:#6f8994;--naber-surface:#eef2f4;--naber-line:#dfe6e9}
+html,body{background:#fff;color:var(--naber-ink)}
 .shell{background:#fff;box-shadow:none;max-width:1120px}
-.top{height:112px;background:#fff!important;color:var(--nova-ink)!important;border-bottom:1px solid var(--nova-line);padding:20px 28px;align-items:center}
-.brand{font-size:40px;letter-spacing:2px;color:var(--nova-ink)}
-.sub{font-size:17px;color:var(--nova-muted);opacity:1}
+.top{height:112px;background:#fff!important;color:var(--naber-ink)!important;border-bottom:1px solid var(--naber-line);padding:20px 28px;align-items:center}
+.brand{font-size:40px;letter-spacing:2px;color:var(--naber-ink)}
+.sub{font-size:17px;color:var(--naber-muted);opacity:1}
 .chat{background:#f5f7f8}
-.chathead{min-height:104px;background:#fff;padding:16px 26px;border-bottom:1px solid var(--nova-line);gap:12px}
-.chathead button{background:var(--nova-surface);color:var(--nova-ink);border-radius:22px;min-width:64px;min-height:64px;padding:10px 14px;font-size:23px}
-#chatTitle{font-size:22px;font-weight:800;color:var(--nova-ink)}
-#chatSub{font-size:14px;color:var(--nova-muted)}
+.chathead{min-height:104px;background:#fff;padding:16px 26px;border-bottom:1px solid var(--naber-line);gap:12px}
+.chathead button{background:var(--naber-surface);color:var(--naber-ink);border-radius:22px;min-width:64px;min-height:64px;padding:10px 14px;font-size:23px}
+#chatTitle{font-size:22px;font-weight:800;color:var(--naber-ink)}
+#chatSub{font-size:14px;color:var(--naber-muted)}
 .chatlog{background:#f5f7f8!important;background-image:none!important;padding:18px 24px}
-.bubble{background:#eaf0f2;border:1px solid #dce5e9;border-radius:24px;box-shadow:0 5px 14px #2437460a;padding:16px 18px;color:var(--nova-ink)}
+.bubble{background:#eaf0f2;border:1px solid #dce5e9;border-radius:24px;box-shadow:0 5px 14px #2437460a;padding:16px 18px;color:var(--naber-ink)}
 .bubble.mine{background:#eaf0f2;border-color:#dce5e9}
 .stamp{color:#85919a;font-size:11px}
-.composer{background:#fff;border-top:1px solid var(--nova-line);padding:14px 18px max(14px,env(safe-area-inset-bottom))}
+.composer{background:#fff;border-top:1px solid var(--naber-line);padding:14px 18px max(14px,env(safe-area-inset-bottom))}
 .composer-row{align-items:center;gap:12px}
-.composer-row textarea{border:1.5px solid #dce3e7;border-radius:30px;min-height:54px;padding:15px 20px;color:var(--nova-ink)}
-.composer-row #send{background:var(--nova-ink);color:#fff;border-radius:30px;min-width:94px;height:54px}
-.composer-row .plus-btn{background:var(--nova-surface);color:var(--nova-ink);width:54px;height:54px}
+.composer-row textarea{border:1.5px solid #dce3e7;border-radius:30px;min-height:54px;padding:15px 20px;color:var(--naber-ink)}
+.composer-row #send{background:var(--naber-ink);color:#fff;border-radius:30px;min-width:94px;height:54px}
+.composer-row .plus-btn{background:var(--naber-surface);color:var(--naber-ink);width:54px;height:54px}
 #callPanel{background:#eef2f4;border:1px solid #dce5e9;border-radius:22px;padding:14px 16px;gap:10px;align-items:center}
 #callPanel button{background:#b42318;color:#fff;border-radius:18px;min-width:88px;min-height:58px;padding:10px 14px;white-space:nowrap;word-break:normal;overflow-wrap:normal;flex:0 0 auto}
 #callStatus{color:#526574;min-width:0;flex:1}
@@ -382,7 +382,7 @@ html,body{background:#fff;color:var(--nova-ink)}
  .chathead{min-height:104px;padding:14px 16px;gap:8px}
  .chathead button{min-width:58px;min-height:64px;padding:8px 10px;font-size:22px}
  #chatTitle{font-size:20px}
- .chatlog{padding:14px 16px;max-height:calc(var(--nova-visible-height,100dvh) - 340px)}
+ .chatlog{padding:14px 16px;max-height:calc(var(--naber-visible-height,100dvh) - 340px)}
  .bubble{max-width:88%;border-radius:24px;padding:15px 16px}
  .composer{padding:12px 16px max(12px,env(safe-area-inset-bottom))}
  .composer-row{gap:9px}
@@ -396,20 +396,20 @@ html,body{background:#fff;color:var(--nova-ink)}
 
 
 /* Naber unified icon language — all web client controls */
-.nova-icon-svg{width:30px;height:30px;display:block;fill:none;stroke:#263746;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.nova-icon-button{width:58px!important;height:58px!important;min-width:58px!important;padding:0!important;border:0!important;border-radius:18px!important;background:#eef2f4!important;color:#263746!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
-.nova-icon-button:disabled{opacity:.48}
+.naber-icon-svg{width:30px;height:30px;display:block;fill:none;stroke:#263746;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.naber-icon-button{width:58px!important;height:58px!important;min-width:58px!important;padding:0!important;border:0!important;border-radius:18px!important;background:#eef2f4!important;color:#263746!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
+.naber-icon-button:disabled{opacity:.48}
 #plusMenu{width:58px!important;height:58px!important;min-width:58px!important;flex:0 0 58px!important;border-radius:18px!important;background:#eef2f4!important;color:#263746!important;display:grid;place-items:center;padding:0!important}
-#plusMenu .nova-icon-svg{width:30px;height:30px}
+#plusMenu .naber-icon-svg{width:30px;height:30px}
 #attachMenu{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 4px}
 #attachMenu button{min-height:90px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;background:#eef2f4!important;color:#263746!important;border:0!important;border-radius:18px!important;padding:10px 4px!important;font-size:12px!important}
-#attachMenu button .nova-icon-svg{width:30px;height:30px}
-.nova-empty-icon{width:58px;height:58px;border-radius:18px;background:#eef2f4;display:grid;place-items:center;margin:0 auto 12px}
-.nova-empty-icon .nova-icon-svg{width:30px;height:30px}
-@media(max-width:720px){.nova-icon-button{width:58px!important;height:58px!important;min-width:58px!important;border-radius:18px!important}.chathead>div:last-child{gap:7px!important}#attachMenu{gap:8px}}
+#attachMenu button .naber-icon-svg{width:30px;height:30px}
+.naber-empty-icon{width:58px;height:58px;border-radius:18px;background:#eef2f4;display:grid;place-items:center;margin:0 auto 12px}
+.naber-empty-icon .naber-icon-svg{width:30px;height:30px}
+@media(max-width:720px){.naber-icon-button{width:58px!important;height:58px!important;min-width:58px!important;border-radius:18px!important}.chathead>div:last-child{gap:7px!important}#attachMenu{gap:8px}}
 
 /* Naber reference screens — primary CTA, sign-in, recovery, chats and conversation */
-:root{--nova-brand:#38586b;--nova-ink:#263746;--nova-muted:#718b98;--nova-page:#f7f8fa;--nova-soft:#eaf0f2;--nova-line:#e1e7eb}
+:root{--naber-brand:#38586b;--naber-ink:#263746;--naber-muted:#718b98;--naber-page:#f7f8fa;--naber-soft:#eaf0f2;--naber-line:#e1e7eb}
 button.primary,#loginBtn,#registerBtn,#recoverBtn{background:#38586b!important;color:#fff!important;border:0!important;border-radius:18px!important;min-height:82px!important;padding:20px 24px!important;font-size:17px!important;font-weight:700!important;box-shadow:none!important}
 #auth{width:min(100% - 36px,560px);margin:clamp(28px,8vh,110px) auto 40px!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}
 #auth h1{font-size:clamp(30px,5vw,42px)!important;line-height:1.2!important;font-weight:800!important;letter-spacing:-.8px!important;color:#263746!important;margin:0 0 12px!important}
@@ -492,7 +492,7 @@ button.primary,#loginBtn,#registerBtn,#recoverBtn{background:#38586b!important;c
     align-items:center;
   }
   .chathead>div:last-child button,
-  .chathead>div:last-child .nova-icon-button{
+  .chathead>div:last-child .naber-icon-button{
     width:42px!important;
     height:42px!important;
     min-width:42px!important;
@@ -500,7 +500,7 @@ button.primary,#loginBtn,#registerBtn,#recoverBtn{background:#38586b!important;c
     padding:0!important;
     border-radius:13px!important;
   }
-  .chathead>div:last-child .nova-icon-svg{width:25px;height:25px}
+  .chathead>div:last-child .naber-icon-svg{width:25px;height:25px}
   #backChat{width:40px!important;height:42px!important;min-width:40px!important;flex:0 0 40px!important;margin:0!important}
   #shareLink{font-size:0!important;position:relative}
   
@@ -514,7 +514,7 @@ button.primary,#loginBtn,#registerBtn,#recoverBtn{background:#38586b!important;c
   #chatSub{font-size:9px}
   .chathead>div:last-child{gap:4px!important}
   .chathead>div:last-child button,
-  .chathead>div:last-child .nova-icon-button{
+  .chathead>div:last-child .naber-icon-button{
     width:38px!important;height:40px!important;min-width:38px!important;flex-basis:38px!important
   }
   #backChat{width:36px!important;min-width:36px!important;flex-basis:36px!important}
@@ -531,12 +531,12 @@ button.primary,#loginBtn,#registerBtn,#recoverBtn{background:#38586b!important;c
 .layout.chat-open .composer-row .plus-btn{display:grid;place-items:center;flex:0 0 50px;width:50px;height:50px;min-width:50px!important;max-width:50px;padding:0!important;border-radius:16px!important;background:#eaf0f2!important;color:#263746!important}
 .layout.chat-open .composer-row textarea{display:block;flex:1 1 0;width:0;min-width:0;height:50px;min-height:50px;max-height:110px;box-sizing:border-box;resize:none;border:0!important;border-radius:26px!important;background:#f4f6f8!important;padding:13px 16px!important;font-size:16px;line-height:22px;overflow-y:auto}
 .layout.chat-open .composer-row #send{display:grid;place-items:center;flex:0 0 50px;width:50px;height:50px;min-width:50px!important;max-width:50px;padding:0!important;border:0;border-radius:50%!important;background:#263746!important;color:#fff!important;font-size:0!important}
-.layout.chat-open .composer-row #send .nova-icon-svg{width:25px;height:25px;stroke:#fff}
+.layout.chat-open .composer-row #send .naber-icon-svg{width:25px;height:25px;stroke:#fff}
 .layout.chat-open .composer-row #send:disabled{opacity:.65}
 .layout.chat-open #attachMenu{position:absolute;left:12px;right:12px;bottom:calc(100% + 1px);z-index:20;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px;background:#fff;border:1px solid var(--n-line);border-radius:18px;box-shadow:0 -8px 28px #26374612}
 .layout.chat-open #attachMenu.hidden{display:none!important}
 .layout.chat-open #attachMenu button{min-width:0;min-height:72px!important;border-radius:14px!important}
-.layout.chat-open #plusMenu .nova-icon-svg{width:28px;height:28px}
+.layout.chat-open #plusMenu .naber-icon-svg{width:28px;height:28px}
 @media(max-width:720px){
  .layout.chat-open .composer{padding-left:12px;padding-right:12px}
  .layout.chat-open .composer-row{gap:8px}
@@ -546,32 +546,32 @@ button.primary,#loginBtn,#registerBtn,#recoverBtn{background:#38586b!important;c
 }
 
 /* Directory navigation: four compact tabs in one row, search directly below */
-.nova-directory{display:flex;flex-direction:column}
-.nova-directory-tabs{order:1;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;padding:10px 12px 6px!important;position:relative!important;top:auto!important}
-.nova-directory-tabs button{min-width:0!important;width:100%!important;padding:9px 3px!important;font-size:clamp(11px,2.8vw,14px)!important;line-height:1.15!important;white-space:nowrap!important;border-radius:12px!important}
-.nova-directory-search{order:2;padding:6px 12px 12px!important}
-.nova-directory-search input{width:100%!important;min-height:48px!important;border:0!important;border-radius:15px!important;background:#f4f6f8!important;padding:12px 16px!important;font-size:15px!important}
-.nova-directory-panel{order:3;min-width:0}
+.naber-directory{display:flex;flex-direction:column}
+.naber-directory-tabs{order:1;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;padding:10px 12px 6px!important;position:relative!important;top:auto!important}
+.naber-directory-tabs button{min-width:0!important;width:100%!important;padding:9px 3px!important;font-size:clamp(11px,2.8vw,14px)!important;line-height:1.15!important;white-space:nowrap!important;border-radius:12px!important}
+.naber-directory-search{order:2;padding:6px 12px 12px!important}
+.naber-directory-search input{width:100%!important;min-height:48px!important;border:0!important;border-radius:15px!important;background:#f4f6f8!important;padding:12px 16px!important;font-size:15px!important}
+.naber-directory-panel{order:3;min-width:0}
 @media(max-width:720px){
- .nova-directory-tabs{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;padding:10px 10px 5px!important}
- .nova-directory-tabs button{padding:9px 2px!important;font-size:12px!important;letter-spacing:-.2px}
- .nova-directory-search{padding:5px 12px 12px!important}
- .nova-directory-search input{min-height:48px!important;font-size:15px!important}
+ .naber-directory-tabs{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px!important;padding:10px 10px 5px!important}
+ .naber-directory-tabs button{padding:9px 2px!important;font-size:12px!important;letter-spacing:-.2px}
+ .naber-directory-search{padding:5px 12px 12px!important}
+ .naber-directory-search input{min-height:48px!important;font-size:15px!important}
 }
 @media(max-width:360px){
- .nova-directory-tabs{gap:4px!important;padding-left:8px!important;padding-right:8px!important}
- .nova-directory-tabs button{font-size:11px!important;padding-left:1px!important;padding-right:1px!important}
+ .naber-directory-tabs{gap:4px!important;padding-left:8px!important;padding-right:8px!important}
+ .naber-directory-tabs button{font-size:11px!important;padding-left:1px!important;padding-right:1px!important}
 }
 
 
 /* Account actions live in the Naber header; remove the redundant sidebar profile row */
 .account-menu-wrap{position:relative;z-index:30}
-.account-menu-trigger{background:transparent!important;color:var(--nova-muted)!important;padding:8px 10px!important;border-radius:10px;font-size:14px;font-weight:650}
-.account-menu-trigger:focus-visible{outline:2px solid var(--nova-accent);outline-offset:2px}
-.account-menu{position:absolute;right:0;top:calc(100% + 10px);width:220px;padding:8px;background:#fff;border:1px solid var(--nova-line);border-radius:15px;box-shadow:0 12px 32px rgba(38,55,70,.16);display:grid;gap:5px}
+.account-menu-trigger{background:transparent!important;color:var(--naber-muted)!important;padding:8px 10px!important;border-radius:10px;font-size:14px;font-weight:650}
+.account-menu-trigger:focus-visible{outline:2px solid var(--naber-accent);outline-offset:2px}
+.account-menu{position:absolute;right:0;top:calc(100% + 10px);width:220px;padding:8px;background:#fff;border:1px solid var(--naber-line);border-radius:15px;box-shadow:0 12px 32px rgba(38,55,70,.16);display:grid;gap:5px}
 .account-menu.hidden{display:none!important}
-.account-menu-heading{padding:10px 11px 8px;color:var(--nova-ink);font-weight:750;border-bottom:1px solid var(--nova-line);overflow-wrap:anywhere}
-.account-menu button{width:100%;text-align:left;padding:11px 12px;border-radius:10px;background:#f3f6f7!important;color:var(--nova-ink)!important;font-size:14px}
+.account-menu-heading{padding:10px 11px 8px;color:var(--naber-ink);font-weight:750;border-bottom:1px solid var(--naber-line);overflow-wrap:anywhere}
+.account-menu button{width:100%;text-align:left;padding:11px 12px;border-radius:10px;background:#f3f6f7!important;color:var(--naber-ink)!important;font-size:14px}
 .account-menu button.account-logout{background:#f8eeee!important;color:#963f3f!important}
 @media(max-width:720px){.top{position:relative}.account-menu-trigger{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.account-menu{right:0}}
 </style></head>
@@ -580,7 +580,7 @@ button.primary,#loginBtn,#registerBtn,#recoverBtn{background:#38586b!important;c
 <div id="loginForm"><label>Kullanıcı adı</label><input id="loginUser" autocomplete="username" autocapitalize="none" placeholder="kullanici_adi"><label>Şifre</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="Şifren"><button class="primary" id="loginBtn">Giriş yap</button><div id="recoveryInline" class="hidden"><div class="notice">Bu cihazda hesabınızın şifreleme anahtarı bulunamadı. Kurtarma anahtarınızı girerek güvenli şekilde devam edin.</div><label>Kurtarma anahtarı</label><input id="recoveryInlineKey" autocomplete="off" autocapitalize="none" placeholder="Kurtarma anahtarınız"><button class="primary" id="recoveryInlineUnlock">Anahtarı aç ve giriş yap</button><button id="recoveryInlineCancel" type="button" style="width:100%;margin-top:10px;background:#eef3f2;color:#40504d">Vazgeç</button></div><div class="muted" style="margin-top:12px">Bu tarayıcıda ilk kez giriş yapıyorsan kurtarma anahtarın gerekebilir.</div></div>
 <div id="registerForm" class="hidden"><label>Kullanıcı adı</label><input id="regUser" autocomplete="username" autocapitalize="none" maxlength="24" placeholder="3–24 karakter"><label>Şifre</label><input id="regPass" type="password" autocomplete="new-password" placeholder="En az 6 karakter"><button class="primary" id="registerBtn">Güvenli hesap oluştur</button></div>
 <div id="recoverForm" class="hidden"><label>Kullanıcı adı</label><input id="recUser" autocapitalize="none"><label>Kurtarma anahtarı</label><input id="recKey" autocomplete="off" autocapitalize="none" placeholder="Hesap oluştururken verilen anahtar"><label>Yeni şifre</label><input id="recPass" type="password" autocomplete="new-password" placeholder="En az 6 karakter"><button class="primary" id="recoverBtn">Hesabı kurtar ve şifreyi yenile</button></div><div id="msg" class="notice hidden"></div></section>
-<section id="app" class="layout hidden"><aside class="side"><div class="nova-directory"><div class="search nova-directory-search"><input id="topicSearch" type="search" placeholder="Sohbetlerde ara..." aria-label="Açık sekmede ara"><input id="findUser" type="hidden"><div id="userSuggestions" class="user-suggestions hidden"></div></div><div class="nova-status-actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 12px"><button id="newStatus" type="button" style="min-height:42px;border-radius:12px;background:#eaf0f2;color:#263746">＋ Durum paylaş</button><button id="viewStatuses" type="button" style="min-height:42px;border-radius:12px;background:#eaf0f2;color:#263746">Durumları gör</button></div><div class="nova-directory-tabs" role="tablist" aria-label="Naber bölümleri"><button type="button" class="active" data-directory-tab="chats" role="tab" aria-selected="true">Sohbetler</button><button type="button" data-directory-tab="topics" role="tab" aria-selected="false">Konular</button><button type="button" data-directory-tab="groups" role="tab" aria-selected="false">Gruplar</button><button type="button" data-directory-tab="discover" role="tab" aria-selected="false">Keşfet</button></div><section class="nova-directory-panel active" data-directory-panel="chats"><button class="contact" id="newChat" style="text-align:left;background:#e8f4f1;color:#087e72;border-radius:0">＋ Yeni sohbet başlat</button><div id="conversationList" class="conversation-list"></div></section><section class="nova-directory-panel" data-directory-panel="topics"><button id="newTopic" class="contact" style="width:calc(100% - 24px);text-align:left;margin:10px 12px 6px;background:#eaf0f4!important;color:#263746!important">＋ Konu</button><div id="topicList" class="topic-list"></div></section><section class="nova-directory-panel" data-directory-panel="groups"><div style="padding:10px 12px"><button id="newGroup" style="width:100%;padding:12px 8px;font-size:14px;background:#eef2f4;color:#263746">＋ Grup oluştur</button></div><div id="groupList"></div></section><section class="nova-directory-panel" data-directory-panel="discover">
+<section id="app" class="layout hidden"><aside class="side"><div class="naber-directory"><div class="search naber-directory-search"><input id="topicSearch" type="search" placeholder="Sohbetlerde ara..." aria-label="Açık sekmede ara"><input id="findUser" type="hidden"><div id="userSuggestions" class="user-suggestions hidden"></div></div><div class="naber-status-actions" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 12px"><button id="newStatus" type="button" style="min-height:42px;border-radius:12px;background:#eaf0f2;color:#263746">＋ Durum paylaş</button><button id="viewStatuses" type="button" style="min-height:42px;border-radius:12px;background:#eaf0f2;color:#263746">Durumları gör</button></div><div class="naber-directory-tabs" role="tablist" aria-label="Naber bölümleri"><button type="button" class="active" data-directory-tab="chats" role="tab" aria-selected="true">Sohbetler</button><button type="button" data-directory-tab="topics" role="tab" aria-selected="false">Konular</button><button type="button" data-directory-tab="groups" role="tab" aria-selected="false">Gruplar</button><button type="button" data-directory-tab="discover" role="tab" aria-selected="false">Keşfet</button></div><section class="naber-directory-panel active" data-directory-panel="chats"><button class="contact" id="newChat" style="text-align:left;background:#e8f4f1;color:#087e72;border-radius:0">＋ Yeni sohbet başlat</button><div id="conversationList" class="conversation-list"></div></section><section class="naber-directory-panel" data-directory-panel="topics"><button id="newTopic" class="contact" style="width:calc(100% - 24px);text-align:left;margin:10px 12px 6px;background:#eaf0f4!important;color:#263746!important">＋ Konu</button><div id="topicList" class="topic-list"></div></section><section class="naber-directory-panel" data-directory-panel="groups"><div style="padding:10px 12px"><button id="newGroup" style="width:100%;padding:12px 8px;font-size:14px;background:#eef2f4;color:#263746">＋ Grup oluştur</button></div><div id="groupList"></div></section><section class="naber-directory-panel" data-directory-panel="discover">
  <div class="discover-compose">
   <b>Keşfet'te paylaş</b>
   <textarea id="discoverCaption" rows="2" maxlength="2000" placeholder="Ne paylaşmak istersin?"></textarea>
@@ -588,7 +588,7 @@ button.primary,#loginBtn,#registerBtn,#recoverBtn{background:#38586b!important;c
   <input id="discoverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="hidden">
  </div>
  <div id="discoverFeed" class="discover-feed"><div class="foot">Keşfet yükleniyor…</div></div>
-</section></div><div class="foot">Mesaj içerikleri uçtan uca şifrelenir.</div></aside><section class="chat"><div class="chathead"><div style="display:flex;align-items:center"><button id="backChat" type="button" class="back-chat nova-icon-button" aria-label="Geri"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M18.5 5.5 9 15l9.5 9.5M9.5 15H25"/></svg></button><div><b id="chatTitle">Naber</b><div class="muted" id="chatSub">Bir kullanıcı adıyla sohbet başlat</div></div></div><div style="display:flex;gap:6px"><button id="voiceCall" class="nova-icon-button" type="button" aria-label="Sesli ara" title="Sesli ara"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M8.05 4.75 11.1 4.2c.72-.13 1.42.3 1.63 1l1.28 4.2c.18.6-.05 1.24-.56 1.58l-1.92 1.28a16.4 16.4 0 0 0 7.43 7.43l1.28-1.92c.34-.51.98-.74 1.58-.56l4.2 1.28c.7.21 1.13.91 1 1.63l-.55 3.05c-.13.72-.76 1.24-1.49 1.24C12.08 24.43 5.57 17.92 5.57 10.1c0-.73.52-1.36 1.24-1.49Z"/></svg></button><button id="videoCall" class="nova-icon-button" type="button" aria-label="Görüntülü ara" title="Görüntülü ara"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="3.8" y="7.2" width="16.2" height="15.6" rx="3.1"/><path d="m20 12.1 6.2-3.8v14.4L20 18.9V12.1Z"/></svg></button><button id="topicAddMembers" type="button" class="nova-icon-button hidden" aria-label="Kişi ekle" title="Kişi ekle"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><circle cx="11" cy="9" r="4.2"/><path d="M3.8 24c.5-4.5 3.1-7 7.2-7s6.7 2.5 7.2 7M23 10v9M18.5 14.5h9"/></svg></button><button id="shareLink" class="nova-icon-button" type="button" aria-label="Profil bağlantısını kopyala" title="Profil bağlantısını kopyala"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M17 5h8v8M25 5 14 16"/><path d="M22 16v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2h7"/></svg></button></div></div><div id="callPanel" class="notice hidden" style="margin:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px"><span id="callStatus">Arama</span><div style="display:flex;gap:6px"><button id="acceptCall" type="button" class="hidden" style="background:#087e72;color:white">Kabul et</button><button id="declineCall" type="button" style="background:#b42318;color:white">Reddet</button><button id="endCall" type="button" class="hidden" style="background:#b42318;color:white">Kapat</button></div></div><div id="callMedia" class="hidden" style="margin:0 14px 10px;position:relative;min-height:180px;background:#14201e;border-radius:14px;overflow:hidden"><video id="remoteVideo" autoplay playsinline style="display:block;width:100%;max-height:360px;object-fit:contain;background:#101817"></video><video id="localVideo" autoplay muted playsinline style="position:absolute;right:10px;bottom:10px;width:clamp(90px,24%,150px);max-height:120px;object-fit:cover;border:2px solid white;border-radius:10px;background:#26332f"></video></div><audio id="remoteAudio" autoplay playsinline></audio><div id="appMsg" class="notice hidden" style="margin:10px 14px"></div><div id="empty" class="empty"><div><div class="nova-empty-icon"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="3.5" y="6.5" width="23" height="17" rx="3"/><path d="m4.5 9 10.5 8L25.5 9"/></svg></div><h2>Özel sohbetlerin burada</h2><p>Kullanıcı adını yazarak yeni bir sohbet başlat.</p></div></div><div id="chatlog" class="chatlog hidden"></div><div id="composer" class="composer hidden"><div class="composer-row"><button id="plusMenu" class="plus-btn" type="button" aria-expanded="false" aria-label="Ekler"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 5v20M5 15h20"/></svg></button><button type="button" id="recordVoice" class="nova-icon-button" aria-label="Sesli mesaj kaydet" title="Sesli mesaj kaydet">🎙</button><button type="button" id="cancelVoice" class="hidden" aria-label="Kaydı iptal et">İptal</button><textarea id="draft" rows="1" enterkeyhint="send" placeholder="Mesaj yaz"></textarea><button id="send" class="send-fallback" type="button" aria-label="Mesajı gönder"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true" style="stroke:#fff"><path d="M5 15 25 15M16 6l9 9-9 9"/></svg></button></div><div id="attachMenu" class="attach-menu hidden"><button type="button" data-action="photos"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="3.5" y="4.5" width="23" height="21" rx="3"/><circle cx="11" cy="11" r="2.2"/><path d="m5 22 7-7 4.5 4 3.5-3 5 6"/></svg><span>Fotoğraflar</span></button><button type="button" data-action="camera"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 10a2.5 2.5 0 0 1 2.5-2.5h4l2-2h5l2 2h4A2.5 2.5 0 0 1 26 10v12a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 4 22Z"/><circle cx="15" cy="16" r="5"/></svg><span>Kamera</span></button><button type="button" data-action="location"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M24 12.5c0 6.2-9 13-9 13s-9-6.8-9-13a9 9 0 1 1 18 0Z"/><circle cx="15" cy="12.5" r="3"/></svg><span>Konum</span></button><button type="button" data-action="contact"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="9" r="5"/><path d="M5 25a10 10 0 0 1 20 0"/></svg><span>Kişi</span></button><button type="button" data-action="document"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M8 3.5h9l6 6V26H8a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z"/><path d="M17 4v6h6M10 16h10M10 20h10"/></svg><span>Belge</span></button><button type="button" data-action="poll"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M5 25V5M5 25h21"/><rect x="9" y="15" width="4" height="7" rx="1"/><rect x="16" y="10" width="4" height="12" rx="1"/><rect x="23" y="5" width="3" height="17" rx="1"/></svg><span>Anket</span></button><button type="button" data-action="event"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="4" y="6.5" width="22" height="20" rx="3"/><path d="M9 3.5v6M21 3.5v6M4 12h22M9 17h3M17 17h3M9 21h3"/></svg><span>Etkinlik</span></button><button type="button" data-action="video"><svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="3.5" y="6" width="23" height="18" rx="3"/><path d="m12 11 7 4-7 4Z"/></svg><span>Video</span></button></div><input id="photoFile" type="file" accept="image/*" class="hidden"><input id="cameraFile" type="file" accept="image/*" capture="environment" class="hidden"><input id="videoFile" type="file" accept="video/*" class="hidden"><input id="documentFile" type="file" class="hidden"></div></section></section><footer class="foot">Naber · Mesajların içeriği yalnızca sohbet katılımcıları tarafından okunabilir.</footer></main>
+</section></div><div class="foot">Mesaj içerikleri uçtan uca şifrelenir.</div></aside><section class="chat"><div class="chathead"><div style="display:flex;align-items:center"><button id="backChat" type="button" class="back-chat naber-icon-button" aria-label="Geri"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M18.5 5.5 9 15l9.5 9.5M9.5 15H25"/></svg></button><div><b id="chatTitle">Naber</b><div class="muted" id="chatSub">Bir kullanıcı adıyla sohbet başlat</div></div></div><div style="display:flex;gap:6px"><button id="voiceCall" class="naber-icon-button" type="button" aria-label="Sesli ara" title="Sesli ara"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M8.05 4.75 11.1 4.2c.72-.13 1.42.3 1.63 1l1.28 4.2c.18.6-.05 1.24-.56 1.58l-1.92 1.28a16.4 16.4 0 0 0 7.43 7.43l1.28-1.92c.34-.51.98-.74 1.58-.56l4.2 1.28c.7.21 1.13.91 1 1.63l-.55 3.05c-.13.72-.76 1.24-1.49 1.24C12.08 24.43 5.57 17.92 5.57 10.1c0-.73.52-1.36 1.24-1.49Z"/></svg></button><button id="videoCall" class="naber-icon-button" type="button" aria-label="Görüntülü ara" title="Görüntülü ara"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="3.8" y="7.2" width="16.2" height="15.6" rx="3.1"/><path d="m20 12.1 6.2-3.8v14.4L20 18.9V12.1Z"/></svg></button><button id="topicAddMembers" type="button" class="naber-icon-button hidden" aria-label="Kişi ekle" title="Kişi ekle"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><circle cx="11" cy="9" r="4.2"/><path d="M3.8 24c.5-4.5 3.1-7 7.2-7s6.7 2.5 7.2 7M23 10v9M18.5 14.5h9"/></svg></button><button id="shareLink" class="naber-icon-button" type="button" aria-label="Profil bağlantısını kopyala" title="Profil bağlantısını kopyala"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M17 5h8v8M25 5 14 16"/><path d="M22 16v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2h7"/></svg></button></div></div><div id="callPanel" class="notice hidden" style="margin:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px"><span id="callStatus">Arama</span><div style="display:flex;gap:6px"><button id="acceptCall" type="button" class="hidden" style="background:#087e72;color:white">Kabul et</button><button id="declineCall" type="button" style="background:#b42318;color:white">Reddet</button><button id="endCall" type="button" class="hidden" style="background:#b42318;color:white">Kapat</button></div></div><div id="callMedia" class="hidden" style="margin:0 14px 10px;position:relative;min-height:180px;background:#14201e;border-radius:14px;overflow:hidden"><video id="remoteVideo" autoplay playsinline style="display:block;width:100%;max-height:360px;object-fit:contain;background:#101817"></video><video id="localVideo" autoplay muted playsinline style="position:absolute;right:10px;bottom:10px;width:clamp(90px,24%,150px);max-height:120px;object-fit:cover;border:2px solid white;border-radius:10px;background:#26332f"></video></div><audio id="remoteAudio" autoplay playsinline></audio><div id="appMsg" class="notice hidden" style="margin:10px 14px"></div><div id="empty" class="empty"><div><div class="naber-empty-icon"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="3.5" y="6.5" width="23" height="17" rx="3"/><path d="m4.5 9 10.5 8L25.5 9"/></svg></div><h2>Özel sohbetlerin burada</h2><p>Kullanıcı adını yazarak yeni bir sohbet başlat.</p></div></div><div id="chatlog" class="chatlog hidden"></div><div id="composer" class="composer hidden"><div class="composer-row"><button id="plusMenu" class="plus-btn" type="button" aria-expanded="false" aria-label="Ekler"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 5v20M5 15h20"/></svg></button><button type="button" id="recordVoice" class="naber-icon-button" aria-label="Sesli mesaj kaydet" title="Sesli mesaj kaydet">🎙</button><button type="button" id="cancelVoice" class="hidden" aria-label="Kaydı iptal et">İptal</button><textarea id="draft" rows="1" enterkeyhint="send" placeholder="Mesaj yaz"></textarea><button id="send" class="send-fallback" type="button" aria-label="Mesajı gönder"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true" style="stroke:#fff"><path d="M5 15 25 15M16 6l9 9-9 9"/></svg></button></div><div id="attachMenu" class="attach-menu hidden"><button type="button" data-action="photos"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="3.5" y="4.5" width="23" height="21" rx="3"/><circle cx="11" cy="11" r="2.2"/><path d="m5 22 7-7 4.5 4 3.5-3 5 6"/></svg><span>Fotoğraflar</span></button><button type="button" data-action="camera"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 10a2.5 2.5 0 0 1 2.5-2.5h4l2-2h5l2 2h4A2.5 2.5 0 0 1 26 10v12a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 4 22Z"/><circle cx="15" cy="16" r="5"/></svg><span>Kamera</span></button><button type="button" data-action="location"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M24 12.5c0 6.2-9 13-9 13s-9-6.8-9-13a9 9 0 1 1 18 0Z"/><circle cx="15" cy="12.5" r="3"/></svg><span>Konum</span></button><button type="button" data-action="contact"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="9" r="5"/><path d="M5 25a10 10 0 0 1 20 0"/></svg><span>Kişi</span></button><button type="button" data-action="document"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M8 3.5h9l6 6V26H8a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z"/><path d="M17 4v6h6M10 16h10M10 20h10"/></svg><span>Belge</span></button><button type="button" data-action="poll"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M5 25V5M5 25h21"/><rect x="9" y="15" width="4" height="7" rx="1"/><rect x="16" y="10" width="4" height="12" rx="1"/><rect x="23" y="5" width="3" height="17" rx="1"/></svg><span>Anket</span></button><button type="button" data-action="event"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="4" y="6.5" width="22" height="20" rx="3"/><path d="M9 3.5v6M21 3.5v6M4 12h22M9 17h3M17 17h3M9 21h3"/></svg><span>Etkinlik</span></button><button type="button" data-action="video"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="3.5" y="6" width="23" height="18" rx="3"/><path d="m12 11 7 4-7 4Z"/></svg><span>Video</span></button></div><input id="photoFile" type="file" accept="image/*" class="hidden"><input id="cameraFile" type="file" accept="image/*" capture="environment" class="hidden"><input id="videoFile" type="file" accept="video/*" class="hidden"><input id="documentFile" type="file" class="hidden"></div></section></section><footer class="foot">Naber · Mesajların içeriği yalnızca sohbet katılımcıları tarafından okunabilir.</footer></main>
 <script type="module">
 import sodium from "https://cdn.jsdelivr.net/npm/libsodium-wrappers@0.7.15/+esm";
 (()=>{'use strict';
@@ -614,7 +614,7 @@ $('recoverBtn').onclick=async()=>{try{await sodium.ready;const username=$('recUs
 const histKey=name=>'nova_history_'+me.username+'_'+name;
 const writeLocalHistory=(name,list)=>{try{if(!privateKey)return false;const nonce=sodium.randombytes_buf(sodium.crypto_secretbox_NONCEBYTES);const cipher=sodium.crypto_secretbox_easy(sodium.from_string(JSON.stringify(list)),nonce,privateKey);localStorage.setItem(histKey(name),JSON.stringify({v:2,nonce:b64(nonce),cipher:b64(cipher)}));return true}catch(e){console.warn('Naber encrypted history save failed',e);return false}};
 const readLocal=name=>{try{const raw=localStorage.getItem(histKey(name));if(!raw)return [];const value=JSON.parse(raw);if(Array.isArray(value)){if(!privateKey)return [];writeLocalHistory(name,value);return value}if(value?.v===2&&privateKey){const clear=sodium.crypto_secretbox_open_easy(unb64(value.cipher),unb64(value.nonce),privateKey);if(!clear)throw Error('Yerel sohbet geçmişi açılamadı.');const list=JSON.parse(sodium.to_string(clear));return Array.isArray(list)?list:[]}return []}catch(e){console.warn('Naber local history read failed',e);return []}};
-const renderConversations=async()=>{const root=$('conversationList');if(!root||!me)return;let remote=[];try{remote=(await api('/conversations',undefined,'GET')).conversations||[]}catch(e){console.warn('Conversation list',e)}const names=new Set(remote.map(x=>x.username));Object.keys(localStorage).filter(k=>k.startsWith('nova_history_'+me.username+'_')).forEach(k=>names.add(k.slice(('nova_history_'+me.username+'_').length)));root.innerHTML='';if(!names.size){root.innerHTML='<div class="empty" style="min-height:180px"><div><div style="font-size:34px">✉</div><b>Henüz sohbet yok</b><p>Yeni sohbet başlatarak Naber\'i kullanmaya başla.</p></div></div>';return}const items=[];for(const name of names){const server=remote.find(x=>x.username===name);let list=readLocal(name);let preview=list.at(-1)?.text||'Sohbet';if(server?.ciphertext&&privateKey){try{const clear=sodium.crypto_box_seal_open(unb64(server.ciphertext),unb64(me.publicKey),privateKey);if(clear)preview=sodium.to_string(clear)}catch{}}items.push({name,preview,createdAt:server?.createdAt||list.at(-1)?.createdAt||0,unread:server?.unread||0,isOnline:server?.isOnline===true})}items.sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));for(const item of items){const row=document.createElement('div');row.className='conv';const av=document.createElement('div');av.className='conv-avatar';av.textContent=item.name[0]?.toUpperCase()||'?';const main=document.createElement('div');main.className='conv-main';const b=document.createElement('b');b.textContent='@'+item.name;const span=document.createElement('span');span.textContent=item.preview;main.append(b,span);row.append(av,main);if(item.isOnline){const online=document.createElement('i');online.className='nova-online-dot';online.setAttribute('aria-label','Çevrimiçi');av.append(online)}if(item.unread){row.classList.add('has-unread');const badge=document.createElement('small');badge.className='nova-unread-count';badge.textContent=String(item.unread);row.append(badge)}row.onclick=()=>void openChat(item.name);root.append(row)}if(typeof applyDirectorySearch==='function')applyDirectorySearch()};
+const renderConversations=async()=>{const root=$('conversationList');if(!root||!me)return;let remote=[];try{remote=(await api('/conversations',undefined,'GET')).conversations||[]}catch(e){console.warn('Conversation list',e)}const names=new Set(remote.map(x=>x.username));Object.keys(localStorage).filter(k=>k.startsWith('nova_history_'+me.username+'_')).forEach(k=>names.add(k.slice(('nova_history_'+me.username+'_').length)));root.innerHTML='';if(!names.size){root.innerHTML='<div class="empty" style="min-height:180px"><div><div style="font-size:34px">✉</div><b>Henüz sohbet yok</b><p>Yeni sohbet başlatarak Naber\'i kullanmaya başla.</p></div></div>';return}const items=[];for(const name of names){const server=remote.find(x=>x.username===name);let list=readLocal(name);let preview=list.at(-1)?.text||'Sohbet';if(server?.ciphertext&&privateKey){try{const clear=sodium.crypto_box_seal_open(unb64(server.ciphertext),unb64(me.publicKey),privateKey);if(clear)preview=sodium.to_string(clear)}catch{}}items.push({name,preview,createdAt:server?.createdAt||list.at(-1)?.createdAt||0,unread:server?.unread||0,isOnline:server?.isOnline===true})}items.sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));for(const item of items){const row=document.createElement('div');row.className='conv';const av=document.createElement('div');av.className='conv-avatar';av.textContent=item.name[0]?.toUpperCase()||'?';const main=document.createElement('div');main.className='conv-main';const b=document.createElement('b');b.textContent='@'+item.name;const span=document.createElement('span');span.textContent=item.preview;main.append(b,span);row.append(av,main);if(item.isOnline){const online=document.createElement('i');online.className='naber-online-dot';online.setAttribute('aria-label','Çevrimiçi');av.append(online)}if(item.unread){row.classList.add('has-unread');const badge=document.createElement('small');badge.className='naber-unread-count';badge.textContent=String(item.unread);row.append(badge)}row.onclick=()=>void openChat(item.name);root.append(row)}if(typeof applyDirectorySearch==='function')applyDirectorySearch()};
 
 let activeGroup=null,groupMembers=[],groupMessages=[];
 let activeTopic=null,topicMembers=[],topicMessages=[],allTopics=[],activeTopicCreator=null;
@@ -835,7 +835,7 @@ const loadEncryptedMedia=async(payload,container)=>{
   const label=document.createElement('small');label.className='stamp';label.textContent=(payload.name||'Medya')+' · '+(Number(payload.size||0)/1024/1024).toFixed(1)+' MB';container.append(label);
  }catch(error){container.textContent='Medya açılamadı: '+error.message}
 };
-const bubble=(text,mine,at,deliveredAt)=>{const d=document.createElement('div');d.className='bubble'+(mine?' mine':'');const t=document.createElement('div');let payload=null;try{payload=JSON.parse(text)}catch{}if(['image','video','audio','document'].includes(payload?.type)&&payload.mediaId&&payload.key&&payload.nonce){const loading=document.createElement('div');loading.className='stamp';loading.textContent='Şifreli medya yükleniyor…';t.append(loading);void loadEncryptedMedia(payload,t)}else if(payload?.type==='image'&&typeof payload.data==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(payload.data)){const img=document.createElement('img');img.src=payload.data;img.alt='Gönderilen fotoğraf';img.loading='lazy';img.style.cssText='display:block;max-width:min(100%,320px);max-height:420px;border-radius:9px;object-fit:contain';t.append(img)}else if(payload?.type==='video'&&typeof payload.data==='string'&&/^data:video\/[a-z0-9.+-]+;base64,/i.test(payload.data)){const video=document.createElement('video');video.src=payload.data;video.controls=true;video.playsInline=true;video.preload='metadata';video.style.cssText='display:block;width:min(100%,360px);max-height:420px;border-radius:9px;background:#111';t.append(video)}else if(payload?.type==='document'&&typeof payload.data==='string'&&/^data:/i.test(payload.data)){const a=document.createElement('a');a.href=payload.data;a.download=payload.name||'naber-belge';a.textContent='📄 '+(payload.name||'Belgeyi indir');a.style.cssText='display:block;padding:12px;color:#087e72;font-weight:600';t.append(a)}else{const loc=String(text).match(/^📍 Konumum: (https:\/\/maps\.google\.com\/\?q=[0-9.,-]+)$/);if(loc){t.append(document.createTextNode('📍 Konumum: '));const a=document.createElement('a');a.href=loc[1];a.target='_blank';a.rel='noopener noreferrer';a.textContent='Haritada aç';t.append(a)}else t.textContent=text}const s=document.createElement('div');s.className='stamp';s.textContent=at?new Date(at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'';if(mine&&deliveredAt){const ticks=document.createElement('span');ticks.className='nova-delivery-ticks';ticks.textContent=' ✓✓';ticks.setAttribute('aria-label','Teslim edildi');s.append(ticks)}d.append(t,s);$('chatlog').append(d);$('chatlog').scrollTop=$('chatlog').scrollHeight};
+const bubble=(text,mine,at,deliveredAt)=>{const d=document.createElement('div');d.className='bubble'+(mine?' mine':'');const t=document.createElement('div');let payload=null;try{payload=JSON.parse(text)}catch{}if(['image','video','audio','document'].includes(payload?.type)&&payload.mediaId&&payload.key&&payload.nonce){const loading=document.createElement('div');loading.className='stamp';loading.textContent='Şifreli medya yükleniyor…';t.append(loading);void loadEncryptedMedia(payload,t)}else if(payload?.type==='image'&&typeof payload.data==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(payload.data)){const img=document.createElement('img');img.src=payload.data;img.alt='Gönderilen fotoğraf';img.loading='lazy';img.style.cssText='display:block;max-width:min(100%,320px);max-height:420px;border-radius:9px;object-fit:contain';t.append(img)}else if(payload?.type==='video'&&typeof payload.data==='string'&&/^data:video\/[a-z0-9.+-]+;base64,/i.test(payload.data)){const video=document.createElement('video');video.src=payload.data;video.controls=true;video.playsInline=true;video.preload='metadata';video.style.cssText='display:block;width:min(100%,360px);max-height:420px;border-radius:9px;background:#111';t.append(video)}else if(payload?.type==='document'&&typeof payload.data==='string'&&/^data:/i.test(payload.data)){const a=document.createElement('a');a.href=payload.data;a.download=payload.name||'naber-belge';a.textContent='📄 '+(payload.name||'Belgeyi indir');a.style.cssText='display:block;padding:12px;color:#087e72;font-weight:600';t.append(a)}else{const loc=String(text).match(/^📍 Konumum: (https:\/\/maps\.google\.com\/\?q=[0-9.,-]+)$/);if(loc){t.append(document.createTextNode('📍 Konumum: '));const a=document.createElement('a');a.href=loc[1];a.target='_blank';a.rel='noopener noreferrer';a.textContent='Haritada aç';t.append(a)}else t.textContent=text}const s=document.createElement('div');s.className='stamp';s.textContent=at?new Date(at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'';if(mine&&deliveredAt){const ticks=document.createElement('span');ticks.className='naber-delivery-ticks';ticks.textContent=' ✓✓';ticks.setAttribute('aria-label','Teslim edildi');s.append(ticks)}d.append(t,s);$('chatlog').append(d);$('chatlog').scrollTop=$('chatlog').scrollHeight};
 const saveMessage=(name,item)=>{let list=readLocal(name);let attachment=false;try{const p=JSON.parse(item.text);attachment=(p?.type==='video'||p?.type==='document')&&typeof p.data==='string';if(attachment)attachmentCache.set(item.id,item)}catch{}if(list.some(x=>x.id===item.id)){if(attachment&&peer===name)render();return true}let stored=item;if(attachment)stored={...item,text:JSON.parse(item.text).type==='video'?'📹 Video mesajı':'📄 '+(JSON.parse(item.text).name||'Belge')};list.push(stored);let saved=writeLocalHistory(name,list.slice(-2000));if(!saved)saved=writeLocalHistory(name,list.slice(-100));if(!saved){console.warn('Naber: encrypted local storage unavailable; message remains pending on server.');return false}void renderConversations();if(peer===name)render();return true};
 const receive=async p=>{try{if(!privateKey){console.warn('Naber: mesajı açmak için kurtarma anahtarı gerekli.');return false}const clear=sodium.crypto_box_seal_open(unb64(p.ciphertext),unb64(me.publicKey),privateKey);if(!clear)throw Error('Mesaj çözülemedi.');const saved=saveMessage(p.from,{id:p.id,text:sodium.to_string(clear),mine:false,createdAt:p.createdAt});if(!saved)return false;if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'ack',id:p.id}));else await api('/messages/'+p.id+'/ack',{},'POST');return true}catch(e){console.error('Naber receive',e);return false}};
 const sync=async()=>{if(!token)return;try{const d=await api('/messages/pending',undefined,'GET');for(const m of d.messages||[])await receive({id:m.id,from:m.sender,ciphertext:m.ciphertext,createdAt:m.createdAt});void renderConversations()}catch(e){console.warn(e)}};
@@ -856,7 +856,7 @@ async function makePeer(mediaType="audio"){
  let stream;
  if(!navigator.mediaDevices?.getUserMedia)throw Error("Bu cihazda kamera/mikrofon erişimi desteklenmiyor. HTTPS üzerinden açın.");
  callMediaType=mediaType;
- try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:mediaType==="video"?{facingMode:"user",width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}}:false});}catch(error){const n=error?.name||'';if(n==='NotAllowedError'||n==='PermissionDeniedError'||n==='SecurityError')throw Error(mediaType==='video'?'Kamera veya mikrofon izni reddedildi. Android Chrome > Site ayarları > Kamera ve Mikrofon bölümünden nova-messenger sitesine İzin verin; ardından sayfayı yenileyin.':'Mikrofon izni reddedildi. Android Chrome > Site ayarları > Mikrofon bölümünden nova-messenger sitesine İzin verin; ardından sayfayı yenileyin.');if(n==='NotFoundError'||n==='DevicesNotFoundError')throw Error('Bu cihazda kullanılabilir kamera veya mikrofon bulunamadı.');throw error;}
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:mediaType==="video"?{facingMode:"user",width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}}:false});}catch(error){const n=error?.name||'';if(n==='NotAllowedError'||n==='PermissionDeniedError'||n==='SecurityError')throw Error(mediaType==='video'?'Kamera veya mikrofon izni reddedildi. Android Chrome > Site ayarları > Kamera ve Mikrofon bölümünden naber-messenger sitesine İzin verin; ardından sayfayı yenileyin.':'Mikrofon izni reddedildi. Android Chrome > Site ayarları > Mikrofon bölümünden naber-messenger sitesine İzin verin; ardından sayfayı yenileyin.');if(n==='NotFoundError'||n==='DevicesNotFoundError')throw Error('Bu cihazda kullanılabilir kamera veya mikrofon bulunamadı.');throw error;}
  if(attempt!==callAttempt){stream.getTracks().forEach(track=>track.stop());return false}
  callStream=stream;
  callPc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}]});
@@ -932,7 +932,7 @@ const searchUsers=async()=>{
 $('findUser').addEventListener('input',()=>{clearTimeout(userSearchTimer);userSearchTimer=setTimeout(()=>void searchUsers(),250)});
 $('findUser').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const first=$('userSuggestions').querySelector('button');if(first)first.click();else void openChat(e.target.value)}if(e.key==='Escape')$('userSuggestions').classList.add('hidden')});
 document.addEventListener('click',e=>{if(!e.target.closest('.search'))$('userSuggestions').classList.add('hidden')});let sendingText=false;
-const iconSvg=(path)=>'<svg class="nova-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="'+path+'"/></svg>';
+const iconSvg=(path)=>'<svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="'+path+'"/></svg>';
 const setPlusIcon=(open)=>{$('plusMenu').innerHTML=iconSvg(open?'m7 7 16 16M23 7 7 23':'M15 5v20M5 15h20')};
 $('plusMenu').onclick=()=>{const menu=$('attachMenu');const opening=menu.classList.contains('hidden');menu.classList.toggle('hidden');$('plusMenu').setAttribute('aria-expanded',String(opening));setPlusIcon(opening)};
 $('send').onclick=async()=>{
@@ -1150,7 +1150,7 @@ async function restoreSession(){
 function syncVisibleViewport(){
  const vv=window.visualViewport;
  const h=vv&&vv.height?vv.height:window.innerHeight;
- document.documentElement.style.setProperty('--nova-visible-height',h+'px');
+ document.documentElement.style.setProperty('--naber-visible-height',h+'px');
 }
 syncVisibleViewport();
 window.addEventListener('resize',syncVisibleViewport,{passive:true});
