@@ -1,0 +1,44 @@
+name: Naber TestFlight status check (read only)
+on:
+  push:
+    branches:
+      - codex/naber-branding
+    paths:
+      - '.github/workflows/naber-check-submission-841edf2e.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install official EAS CLI
+        run: npm install -g eas-cli@latest --no-audit --no-fund
+      - name: Read exact existing submission
+        working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CI: 'true'
+        run: |
+          set -e
+          if eas submit:view 841edf2e-2aee-4840-b513-3417c81b5290 --json > "$RUNNER_TEMP/naber-submit-status.json" 2> "$RUNNER_TEMP/naber-submit-stderr.txt"; then
+            node -e 'const j=require(process.env.RUNNER_TEMP+"/naber-submit-status.json"); const v=j.submission||j; console.log(JSON.stringify({id:v.id,status:v.status,errorCode:v.error?.errorCode||v.error?.code||null,errorMessage:typeof v.error?.message==="string"?v.error.message.replace(/https?:\/\/\S+/g,"[link]").slice(0,350):null,completedAt:v.completedAt||null}));'
+          else
+            echo "Submission status query failed (no credentials printed)"
+            exit 1
+          fi
+      - name: Read Apple build status
+        working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CI: 'true'
+        run: |
+          if eas submit:status -p ios --profile testflight --json --non-interactive > "$RUNNER_TEMP/naber-apple-status.json" 2> "$RUNNER_TEMP/naber-apple-stderr.txt"; then
+            node -e 'const j=require(process.env.RUNNER_TEMP+"/naber-apple-status.json"); const rows=[];function walk(o){if(!o||typeof o!=="object")return;if(Array.isArray(o))return o.forEach(walk);if(String(o.buildNumber??o.buildVersion??o.build??o.version??"")==="4"){const s={};for(const k of ["buildNumber","buildVersion","build","version","appVersion","marketingVersion","processingState","status","state","internalBuildState","externalBuildState","usesNonExemptEncryption","expired"])if(o[k]!==undefined&&["string","boolean","number"].includes(typeof o[k]))s[k]=o[k];rows.push(s)}Object.values(o).forEach(walk)}walk(j);console.log("Apple build 4 matching metadata:",JSON.stringify(rows));'
+          else
+            echo "Apple status is not available to this read-only check."
+          fi
