@@ -1,0 +1,50 @@
+name: Check and reuse existing Naber submission access
+on:
+  push:
+    branches:
+      - codex/naber-branding
+    paths:
+      - ".github/workflows/naber-expo-submit-access.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --global eas-cli
+      - name: Reuse only the existing submission access for the same Apple app
+        shell: bash
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          export EAS_CLI_ROOT="$(npm root -g)/eas-cli/build"
+          node <<'EOF'
+          const {createGraphqlClient}=require(process.env.EAS_CLI_ROOT+'/commandUtils/context/contextUtils/createGraphqlClient');
+          const {withErrorHandlingAsync}=require(process.env.EAS_CLI_ROOT+'/graphql/client');
+          const client=createGraphqlClient({accessToken:process.env.EXPO_TOKEN});
+          const identifier='cd3e1e67-c19a-4cc5-ac05-82d195d0655a';
+          const query='query SubmissionMetadata($project:String!,$identifier:String!){app{byFullName(fullName:$project){id iosAppCredentials(filter:{appleAppIdentifierId:$identifier}){id appleAppIdentifier{id bundleIdentifier} appStoreConnectApiKeyForSubmissions{id roles appleTeam{id appleTeamIdentifier}}}}}}';
+          async function read(project){return (await withErrorHandlingAsync(client.query(query,{project,identifier},{requestPolicy:'network-only',noRetry:true}).toPromise())).app.byFullName}
+          (async()=>{
+            const old=await read('@mesutmfs-team/nova-messenger'), next=await read('@mesutmfs-team/naber-messenger');
+            if(old.id!=='9b39ecc9-ed9b-4872-bda1-10040b9359f6'||next.id!=='0a88da32-cd74-4424-8731-3c32bc7dcbcd'||old.iosAppCredentials.length!==1||next.iosAppCredentials.length!==1)throw Error('Unexpected project or signing container');
+            const o=old.iosAppCredentials[0],n=next.iosAppCredentials[0],k=o.appStoreConnectApiKeyForSubmissions;
+            if(o.appleAppIdentifier.bundleIdentifier!=='com.nabermessenger.ios'||n.appleAppIdentifier.bundleIdentifier!==o.appleAppIdentifier.bundleIdentifier||o.appleAppIdentifier.id!==identifier||n.appleAppIdentifier.id!==identifier)throw Error('Bundle ID mismatch');
+            if(!k){console.log('Old project has no configured submission key; no changes.');return}
+            if(k.appleTeam?.appleTeamIdentifier!=='XM8X5TR9MH')throw Error('Existing key team mismatch');
+            if(n.appStoreConnectApiKeyForSubmissions&&n.appStoreConnectApiKeyForSubmissions.id!==k.id)throw Error('New project already has different submission key; not overwriting');
+            if(!n.appStoreConnectApiKeyForSubmissions){
+              const mutation='mutation ReuseSubmissionAccess($credentialId:ID!,$keyId:ID!){iosAppCredentials{setAppStoreConnectApiKeyForSubmissions(id:$credentialId,ascApiKeyId:$keyId){id appStoreConnectApiKeyForSubmissions{id}}}}';
+              await withErrorHandlingAsync(client.mutation(mutation,{credentialId:n.id,keyId:k.id},{noRetry:true}).toPromise());
+            }
+            const [a,b]=await Promise.all([read('@mesutmfs-team/naber-messenger'),read('@mesutmfs-team/nova-messenger')]);
+            if(a.iosAppCredentials[0]?.appStoreConnectApiKeyForSubmissions?.id!==k.id||b.iosAppCredentials[0]?.appStoreConnectApiKeyForSubmissions?.id!==k.id)throw Error('Final reference verification failed');
+            console.log('Existing same-app App Store Connect submission access verified on both Expo projects. No private keys downloaded; old configuration retained.');
+          })().catch(e=>{console.error('Submission access setup failed:',e.message);process.exitCode=1});
+          EOF
