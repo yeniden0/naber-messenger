@@ -1,0 +1,40 @@
+name: Initialize Naber Expo project
+on:
+  push:
+    branches:
+      - codex/naber-branding
+    paths:
+      - ".github/workflows/naber-expo-identity.yml"
+permissions:
+  contents: read
+concurrency:
+  group: naber-expo-identity
+  cancel-in-progress: false
+jobs:
+  initialize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install official Expo CLI
+        run: npm install --global eas-cli
+      - name: Initialize the new project without touching the existing one
+        shell: bash
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CI: "true"
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN" || { echo "::error::Expo authorization secret unavailable"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/naber-expo-identity"
+          cd "$RUNNER_TEMP/naber-expo-identity"
+          git init -q
+          printf '%s\n' '{"name":"naber-messenger","version":"1.1.0","private":true,"dependencies":{"expo":"~54.0.0"}}' > package.json
+          printf '%s\n' '{"expo":{"name":"Naber","slug":"naber-messenger","owner":"mesutmfs-team","version":"1.1.0"}}' > app.json
+          eas init --account mesutmfs-team --force --non-interactive --no-icon
+          node -e 'const a=require("./app.json").expo;if(a.slug!=="naber-messenger"||a.owner!=="mesutmfs-team"||!a.extra?.eas?.projectId||a.extra.eas.projectId==="9b39ecc9-ed9b-4872-bda1-10040b9359f6")process.exit(1);console.log("Naber project ID:",a.extra.eas.projectId)'
+          eas integrations:github:connect --repo yeniden0/naber-messenger --base-directory mobile --non-interactive
+          eas integrations:github:status --non-interactive
