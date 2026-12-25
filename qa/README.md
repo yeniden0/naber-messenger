@@ -17,3 +17,22 @@ node qa/isolated-smoke.mjs
 ```
 
 Do not run against production data; the script uses only its own local database.
+
+## Rehearse existing-data upgrade (no production connection)
+
+For the build-5 release, use the previous live source in the same disposable
+local database first. This adds a tenth scenario: existing users, passwords,
+sessions, sealed messages, groups/topics and an encrypted legacy attachment
+survive the migration, then all new-feature scenarios run against that database.
+
+```
+git fetch --depth 1 origin 044ee3caa8f22dd0e36d4aa5e63cc1fac4959815
+git show 044ee3caa8f22dd0e36d4aa5e63cc1fac4959815:server.js > .legacy-server.mjs
+NABER_QA_LEGACY_SERVER=.legacy-server.mjs node qa/isolated-smoke.mjs
+rm .legacy-server.mjs
+```
+
+Only synthetic accounts and a disposable database are used. The former live
+server source is reused, not its live data, storage or credentials. Real
+Railway storage and production data migration still require controlled
+deployment and verification.
