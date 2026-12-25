@@ -1,6 +1,6 @@
 import { NativeCallVideo, useNativeCalls } from '../lib/calls';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, AppState, BackHandler, Image, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
@@ -101,9 +101,13 @@ export default function Home() {
   const [me, setMe] = useState<User|null>(null);
   const [privateKey, setPrivateKey] = useState('');
   const [target, setTarget] = useState('');
+  const [recentPeers, setRecentPeers] = useState<string[]>([]);
+  const recentPeersRef = useRef<string[]>([]);
+  const recentOwnerRef = useRef('');
   const [pendingDeepLink, setPendingDeepLink] = useState('');
   const [peer, setPeer] = useState<User|null>(null);
   const [draft, setDraft] = useState('');
+  const directDrafts = useRef<Record<string, string>>({});
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [mediaUris, setMediaUris] = useState<Record<string, string>>({});
   const [mediaBusy, setMediaBusy] = useState(false);
@@ -124,6 +128,7 @@ export default function Home() {
   const [roomName, setRoomName] = useState('');
   const [memberNames, setMemberNames] = useState('');
   const [roomDraft, setRoomDraft] = useState('');
+  const roomDrafts = useRef<Record<string, string>>({});
   const [roomBusy, setRoomBusy] = useState(false);
 
   const wsRef = useRef<WebSocket|null>(null);
@@ -135,6 +140,35 @@ export default function Home() {
   const busyRef = useRef(false);
 
   const roomRef = useRef<{ mode: 'groups'|'topics'; id: string } | null>(null);
+
+  const rememberPeer = useCallback((other: string) => {
+    const owner = meRef.current?.username;
+    if (!owner || owner === other) return;
+    if (recentOwnerRef.current !== owner) { recentOwnerRef.current = owner; recentPeersRef.current = []; }
+    const next = [other, ...recentPeersRef.current.filter(name => name !== other)].slice(0, 200);
+    recentPeersRef.current = next;
+    setRecentPeers(next);
+    void AsyncStorage.setItem('naber_recent_peers_' + owner, JSON.stringify(next)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const owner = me?.username || '';
+    if (recentOwnerRef.current !== owner) {
+      recentOwnerRef.current = owner;
+      recentPeersRef.current = [];
+      setRecentPeers([]);
+    }
+    if (!owner) return;
+    void AsyncStorage.getItem('naber_recent_peers_' + owner).then(raw => {
+      if (recentOwnerRef.current !== owner || !raw) return;
+      const value: unknown = JSON.parse(raw);
+      if (!Array.isArray(value)) return;
+      const saved = value.filter((item): item is string => typeof item === 'string' && item !== owner);
+      const merged = [...new Set([...recentPeersRef.current, ...saved])].slice(0, 200);
+      recentPeersRef.current = merged;
+      setRecentPeers(merged);
+    }).catch(() => {});
+  }, [me?.username]);
 
   const api = useCallback(async (path: string, body?: unknown, method = 'POST', authToken = tokenRef.current) => {
     if (!API) throw new Error('Sunucu adresi ayarlanmamış. EXPO_PUBLIC_API_URL gerekli.');
@@ -459,6 +493,7 @@ export default function Home() {
       list.push(item);
       const latest = list.slice(-5000);
       await writeHistory(other, latest);
+      rememberPeer(other);
 
       if (peerRef.current?.username === other) setMessages(latest);
       void loadNativeMedia(item);
@@ -634,12 +669,13 @@ export default function Home() {
           decoded.push({ id: row.id, text: sodium.to_string(clear), mine: row.sender === current.username, createdAt: row.createdAt });
         } catch {}
       }
+      Keyboard.dismiss();
       roomRef.current = { mode, id: room.id };
       setActiveRoom(room);
       setRoomMembers(memberList);
       setRoomMessages(decoded);
       for (const item of decoded) void loadNativeMedia(item);
-      setRoomDraft('');
+      setRoomDraft(roomDrafts.current[room.id] || '');
       setPeer(null);
       peerRef.current = null;
     } catch (error: any) {
@@ -685,7 +721,10 @@ export default function Home() {
       const result = await api(`/api/${room.mode}/${room.id}/messages`, { ciphertexts });
       if (roomRef.current === room) {
         setRoomMessages(previous => [...previous, { id: result.id, text, mine: true, createdAt: result.createdAt }].slice(-300));
-        setRoomDraft('');
+        if (roomDrafts.current[room.id]?.trim() === text) {
+          delete roomDrafts.current[room.id];
+          setRoomDraft(current => current.trim() === text ? '' : current);
+        }
       }
     } catch (error: any) {
       Alert.alert('Mesaj gönderilemedi', error.message || 'Sunucu hatası.');
@@ -857,9 +896,12 @@ export default function Home() {
       roomRef.current = null;
       setActiveRoom(null);
       setRoomMode('direct');
+      Keyboard.dismiss();
       peerRef.current = user;
       setPeer(user);
+      setDraft(directDrafts.current[user.username] || '');
       setTarget(user.username);
+      rememberPeer(user.username);
 
       await loadHistory(user.username);
       await syncPending();
@@ -934,7 +976,12 @@ export default function Home() {
         createdAt: result.createdAt
       });
 
-      setDraft('');
+      if (directDrafts.current[currentPeer.username]?.trim() === text) {
+        delete directDrafts.current[currentPeer.username];
+        if (peerRef.current?.username === currentPeer.username) {
+          setDraft(current => current.trim() === text ? '' : current);
+        }
+      }
     } catch (error: any) {
       Alert.alert('Mesaj gönderilemedi', error.message);
     }
@@ -964,8 +1011,40 @@ export default function Home() {
     setPrivateKey('');
     setPeer(null);
     setMessages([]);
+    setActiveRoom(null);
+    roomRef.current = null;
+    setRoomMode('direct');
+    setRoomMembers([]);
+    setRoomMessages([]);
+    setDraft('');
+    setRoomDraft('');
+    directDrafts.current = {};
+    roomDrafts.current = {};
+    recentOwnerRef.current = '';
+    recentPeersRef.current = [];
+    setRecentPeers([]);
     setPassword('');
   };
+
+  const closeConversation = useCallback(() => {
+    Keyboard.dismiss();
+    peerRef.current = null;
+    roomRef.current = null;
+    setPeer(null);
+    setActiveRoom(null);
+    setMessages([]);
+    setRoomMessages([]);
+    setMemberNames('');
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || (!peer && !activeRoom)) return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeConversation();
+      return true;
+    });
+    return () => listener.remove();
+  }, [peer, activeRoom, closeConversation]);
 
   if (recoveryShown) {
     return (
@@ -997,6 +1076,7 @@ export default function Home() {
       Alert.alert('Naber', 'Gerekli alanları doldur.');
       return;
     }
+    Keyboard.dismiss();
     authInFlight.current = true;
     setAuthBusy(true);
     try {
@@ -1013,7 +1093,7 @@ export default function Home() {
         style={s.authShell}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView contentContainerStyle={s.authRoot} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={s.authRoot} keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag">
         <View style={s.authBrand}><View style={s.brandDot} /><Text style={s.logo}>NBR</Text></View>
         <View style={s.authContent}>
           <Text style={s.authTitle}>{screen === 'recover' ? 'Hesabını kurtar' : screen === 'register' ? 'Naber’e katıl' : 'Naber adamım'}</Text>
@@ -1033,13 +1113,13 @@ export default function Home() {
               <View style={s.recoveryNotice}><Text style={s.recoveryNoticeText}>Kurtarma anahtarın değiştirilemez. Güvenli bir yerde sakla.</Text></View>
               <View style={s.fieldGroup}>
                 <Text style={s.fieldLabel}>Yeni şifre</Text>
-                <TextInput style={s.input} placeholder="Yeni şifreni gir" secureTextEntry value={newPassword} onChangeText={setNewPassword} />
+                <TextInput style={s.input} placeholder="Yeni şifreni gir" secureTextEntry value={newPassword} onChangeText={setNewPassword} returnKeyType="go" onSubmitEditing={() => void submitAuth()} />
               </View>
             </>
           ) : (
             <View style={s.fieldGroup}>
               <Text style={s.fieldLabel}>Şifre</Text>
-              <TextInput style={s.input} placeholder="Şifreni gir" secureTextEntry value={password} onChangeText={setPassword} />
+              <TextInput style={s.input} placeholder="Şifreni gir" secureTextEntry value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={() => void submitAuth()} />
             </View>
           )}
 
@@ -1058,15 +1138,16 @@ export default function Home() {
     );
   }
 
+  const inConversation = Boolean(peer || activeRoom);
   return (
     <KeyboardAvoidingView
       style={s.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={s.top}>
+      {!inConversation && <View style={s.top}>
         <View style={s.authBrand}><View style={s.brandDot} /><Text style={s.logo}>NBR</Text></View>
         <Pressable onPress={logout}><Text style={s.logout}>Çıkış</Text></Pressable>
-      </View>
+      </View>}
 
       {call && <View style={s.callPanel}>
         <Text style={s.heading}>@{call.peer} · {call.media === 'video' ? 'Görüntülü arama' : 'Sesli arama'}</Text>
@@ -1087,6 +1168,7 @@ export default function Home() {
         </View>
       </View>}
 
+      {!inConversation && <>
       <View style={s.messagesTitleRow}>
         <View><Text style={s.messagesTitle}>Mesajlar</Text><Text style={s.small}>@{me.username}</Text></View>
         <Pressable style={s.newChatButton} onPress={() => setPeer(null)}><Text style={s.newChatPlus}>＋</Text></Pressable>
@@ -1117,6 +1199,7 @@ export default function Home() {
         <Pressable style={[s.roomTab,roomMode==='groups'&&s.roomTabActive]} onPress={() => { setRoomMode('groups'); setActiveRoom(null); roomRef.current=null; setPeer(null); void refreshRooms(); }}><Text style={s.roomTabText}>Gruplar</Text></Pressable>
         <Pressable style={[s.roomTab,roomMode==='topics'&&s.roomTabActive]} onPress={() => { setRoomMode('topics'); setActiveRoom(null); roomRef.current=null; setPeer(null); void refreshRooms(); }}><Text style={s.roomTabText}>Konular</Text></Pressable>
       </View>
+      </>}
       {roomMode !== 'direct' && !activeRoom ? (
         <View style={s.roomPanel}>
           <Text style={s.heading}>{roomMode==='groups'?'Gruplarım':'Konu sohbetlerim'}</Text>
@@ -1134,7 +1217,7 @@ export default function Home() {
       {activeRoom ? (
         <>
           <View style={s.chatHeader}>
-            <Pressable onPress={() => { roomRef.current = null; setActiveRoom(null); setRoomMessages([]); }}><Text style={s.link}>‹ Geri</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Sohbet listesine dön" onPress={closeConversation} style={s.backButton}><Text style={s.link}>‹ Geri</Text></Pressable>
             <Text style={s.heading}>{activeRoom.name || activeRoom.title || 'Sohbet'}</Text>
             <Text style={s.small}>{roomMembers.length} kişi</Text>
           </View>
@@ -1144,7 +1227,7 @@ export default function Home() {
               <Pressable style={s.smallButton} onPress={() => void addTopicMembers()}><Text style={s.buttonText}>Ekle</Text></Pressable>
             </View>
           ) : null}
-          <ScrollView style={s.chat} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:12}}>
+          <ScrollView style={s.chat} keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag" contentContainerStyle={{paddingBottom:12}}>
             {roomMessages.map(item => {
               return <View key={item.id} style={[s.bubble,item.mine?s.mine:s.theirs]}>
                 <MediaMessage item={item} uri={mediaUris[item.id]} />
@@ -1153,14 +1236,15 @@ export default function Home() {
           </ScrollView>
           {renderMediaActions()}
           <View style={s.sendRow}>
-            <TextInput style={[s.input,{flex:1}]} placeholder="Mesaj yaz" value={roomDraft} onChangeText={setRoomDraft} multiline />
+            <TextInput style={[s.input,s.composeInput]} placeholder="Mesaj yaz" value={roomDraft} onChangeText={value => { setRoomDraft(value); const room = roomRef.current; if (room) roomDrafts.current[room.id] = value; }} multiline />
             <Pressable style={s.smallButton} onPress={() => void sendRoomText()}><Text style={s.buttonText}>Gönder</Text></Pressable>
           </View>
         </>
       ) : peer ? (
         <>
           <View style={s.chatHeader}>
-            <Text style={s.heading}>@{peer.username}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Sohbet listesine dön" onPress={closeConversation} style={s.backButton}><Text style={s.link}>‹ Geri</Text></Pressable>
+            <Text numberOfLines={1} style={[s.heading,s.peerTitle]}>@{peer.username}</Text>
             <View style={s.callActions}>
               <Pressable
                 style={s.iconButton}
@@ -1189,7 +1273,8 @@ export default function Home() {
           </View>
           <ScrollView
             style={s.chat}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="always"
+            keyboardDismissMode="on-drag"
             contentContainerStyle={{ paddingBottom: 12 }}
           >
             {messages.map(item => {
@@ -1201,10 +1286,10 @@ export default function Home() {
           {renderMediaActions()}
           <View style={s.sendRow}>
             <TextInput
-              style={[s.input, { flex: 1, marginBottom: 0 }]}
+              style={[s.input, s.composeInput]}
               placeholder="Mesaj yaz"
               value={draft}
-              onChangeText={setDraft}
+              onChangeText={value => { setDraft(value); const currentPeer = peerRef.current; if (currentPeer) directDrafts.current[currentPeer.username] = value; }}
               multiline
             />
             <Pressable style={s.smallButton} onPress={send}>
@@ -1212,15 +1297,21 @@ export default function Home() {
             </Pressable>
           </View>
         </>
-      ) : (
-        <View style={s.empty}>
-          <Text style={s.body}>Sohbet başlatmak için kullanıcı adını yaz.</Text>
-        </View>
-      )}
+      ) : roomMode === 'direct' ? (
+        <ScrollView style={s.chat} keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag">
+          {recentPeers.map(name => (
+            <Pressable key={name} style={s.roomItem} accessibilityRole="button" onPress={() => void openChat(name)}>
+              <Text style={s.roomItemTitle}>@{name}</Text>
+              <Text style={s.link}>Aç ›</Text>
+            </Pressable>
+          ))}
+          {recentPeers.length === 0 && <Text style={s.body}>Sohbet başlatmak için kullanıcı adını yaz.</Text>}
+        </ScrollView>
+      ) : null}
 
-      <Text style={s.note}>
+      {!inConversation && <Text style={s.note}>
         Mesajlar cihazında saklanır. Teslim edilmemiş şifreli mesajlar alıcı teslim alana kadar sunucuda bekler.
-      </Text>
+      </Text>}
     </KeyboardAvoidingView>
   );
 }
@@ -1267,18 +1358,21 @@ const s = StyleSheet.create({
   mediaButton:{backgroundColor:'#38586B',borderRadius:12,minHeight:44,paddingHorizontal:10,justifyContent:'center'},
   mediaButtonText:{color:'#FFFFFF',fontWeight:'700',fontSize:13},
   pressed:{opacity:0.7},
-  mediaActions:{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:6},
+  mediaActions:{flexShrink:0,flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:6},
   callActions:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8},
   callPanel:{padding:12,backgroundColor:'#EEF4F6',gap:8,borderRadius:12},
   callVideo:{height:180,backgroundColor:'#122231',borderRadius:10,overflow:'hidden'},
   callPreview:{position:'absolute',right:8,bottom:8,width:64,height:90},
   iconButton:{width:58,height:58,borderRadius:18,backgroundColor:'#EEF2F4',alignItems:'center',justifyContent:'center'},
-  chat:{flex:1,backgroundColor:'#FFFFFF',padding:10},
+  chat:{flex:1,minHeight:0,backgroundColor:'#FFFFFF',padding:10},
+  backButton:{minHeight:44,justifyContent:'center',paddingRight:8},
+  peerTitle:{flex:1,flexShrink:1,marginHorizontal:6},
+  composeInput:{flex:1,minHeight:44,maxHeight:104,marginBottom:0,paddingVertical:10},
   bubble:{maxWidth:'85%',padding:13,borderRadius:20,marginVertical:6},
   mine:{alignSelf:'flex-end',backgroundColor:'#EAF0F2',borderWidth:0},
   theirs:{alignSelf:'flex-start',backgroundColor:'#F5F7F9',borderWidth:0},
   messageText:{color:'#263746',fontSize:16,lineHeight:23},
-  sendRow:{flexDirection:'row',gap:8,alignItems:'center',marginTop:10,paddingTop:12,borderTopWidth:1,borderTopColor:'#E4E9EE'},
+  sendRow:{flexShrink:0,flexDirection:'row',gap:8,alignItems:'center',marginTop:4,paddingTop:8,borderTopWidth:1,borderTopColor:'#E4E9EE'},
   empty:{flex:1,alignItems:'center',justifyContent:'center',padding:22}
 ,
   roomTabs:{flexDirection:'row',gap:8,marginBottom:10},
