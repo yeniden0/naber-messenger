@@ -3,7 +3,7 @@
 This optional test starts a **new, disposable local PostgreSQL database** and a
 local HTTPS fake object store. It does not contact Railway, Neon, Expo, Apple,
 or the public Naber service. It exercises all four encrypted attachment types,
-byte-for-byte decryption, recipient/outsider permissions, and group/topic
+byte-for-byte decryption, recipient/outsider permissions, public Discover search/media and synthetic sealed location messages, and group/topic
 owner-only member changes, stale membership rejection and room deletion.
 Synthetic bytes test transport and encryption, not image/video/audio decoding.
 The fake store does not validate real S3 signatures or deployed CORS.

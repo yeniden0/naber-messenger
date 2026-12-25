@@ -17,6 +17,14 @@ const storage=https.createServer({key:readFileSync(certDir+'/key.pem'),cert:read
  if(req.method==='PUT'){const chunks=[];for await(const chunk of req)chunks.push(chunk);blobs.set(path,Buffer.concat(chunks));res.end();return;}
  if(req.method==='DELETE'){blobs.delete(path);res.end();return;}
  const value=blobs.get(path);if(!value){res.statusCode=404;res.end();return;}
+ if(req.headers.range&&req.method==='GET'){
+  const range=/^bytes=(\d+)-(\d+)$/.exec(req.headers.range);
+  if(!range){res.statusCode=416;res.end();return;}
+  const low=Number(range[1]),high=Math.min(Number(range[2]),value.length-1);
+  if(low>high){res.statusCode=416;res.setHeader('content-range','bytes */'+value.length);res.end();return;}
+  res.statusCode=206;res.setHeader('content-range','bytes '+low+'-'+high+'/'+value.length);res.setHeader('accept-ranges','bytes');
+  res.setHeader('content-length',high-low+1);res.end(value.subarray(low,high+1));return;
+ }
  res.setHeader('content-length',value.length);res.end(req.method==='HEAD'?undefined:value);
 });
 let child;
@@ -39,11 +47,22 @@ try{
   const account=await req('/api/register',null,{username,password:'test-secret-only',publicKey:b64(kp.publicKey),recoveryKey:b64(randomBytes(32)),recoveryVault:'x'.repeat(60),passwordVault:'x'.repeat(60)},'POST',201);accounts.push({...account,kp});
  }
  const [a,b,c]=accounts;
+ let privateId;
+ const coords='📍 Konumum: https://maps.google.com/?q=0.123456,-0.123456';
+ const sealed=x=>sodium.to_base64(sodium.crypto_box_seal(sodium.from_string(coords),x.kp.publicKey),sodium.base64_variants.URLSAFE_NO_PADDING);
+ const location=await req('/api/messages',a.token,{to:b.user.username,ciphertext:sealed(b),senderCiphertext:sealed(a)},'POST',201);
+ const inbox=await req('/api/messages/pending',b.token);
+ const packet=inbox.messages.find(x=>x.id===location.id);assert.ok(packet);
+ const decoded=sodium.crypto_box_seal_open(sodium.from_base64(packet.ciphertext,sodium.base64_variants.URLSAFE_NO_PADDING),b.kp.publicKey,b.kp.privateKey);
+ assert.equal(sodium.to_string(decoded),coords);
+ assert.equal((await req('/api/messages/pending',c.token)).messages.some(x=>x.id===location.id),false);
+ console.log('PASS synthetic location sealed message and intended-recipient-only delivery');
+
  for(const [kind,mime] of [['image','image/jpeg'],['video','video/mp4'],['audio','audio/m4a'],['document','application/octet-stream']]){
   // Synthetic bytes verify encryption, persistence and authorization, not media decoding.
   const raw=randomBytes(4096),key=sodium.randombytes_buf(32),nonce=sodium.randombytes_buf(24),encrypted=Buffer.from(sodium.crypto_secretbox_easy(raw,nonce,key));
   const init=await req('/api/media/init',a.token,{to:b.user.username,fileName:'qa-'+kind,mimeType:mime,mediaType:kind,sizeBytes:raw.length},'POST',201);
-  await req('/api/media/'+init.id+'/content',b.token,encrypted,'PUT',404);
+  privateId=init.id;await req('/api/media/'+init.id+'/content',b.token,encrypted,'PUT',404);
   await req('/api'+init.uploadPath,a.token,encrypted,'PUT');
   await req('/api/media/'+init.id+'/content',b.token,undefined,'GET',404);
   await req('/api/media/'+init.id+'/complete',a.token,{});
@@ -54,6 +73,24 @@ try{
   await req('/api'+init.uploadPath,a.token,encrypted,'PUT',404);
   console.log('PASS encrypted '+kind+' upload, download, byte integrity, denied outsider');
  }
+ // Public discovery must be opt-in and kept separate from private attachments.
+ await req('/api/discover/posts',a.token,{caption:'private must not publish',mediaId:privateId,mediaType:'image'},'POST',400);
+ const postBytes=randomBytes(4096);
+ const publicUpload=await req('/api/media/init',a.token,{purpose:'discover',fileName:'qa-public.mp4',mimeType:'video/mp4',mediaType:'video',sizeBytes:postBytes.length},'POST',201);
+ await req('/api'+publicUpload.uploadPath,a.token,postBytes,'PUT');
+ await req('/api/media/'+publicUpload.id+'/complete',a.token,{});
+ const post=await req('/api/discover/posts',a.token,{caption:'QA deneme keşfet',mediaId:publicUpload.id,mediaType:'video'},'POST',201);
+ const search=await req('/api/discover/posts?q=deneme&author=qa_owner',b.token);
+ assert.equal(search.posts[0].id,post.id);assert.equal(search.posts.length,1);
+ assert.equal(search.posts[0].storedObjectKey,undefined);
+ assert.equal((await req('/api/discover/posts?q=not-found',b.token)).posts.length,0);
+ assert.equal((await req('/api/discover/posts?id='+post.id,b.token)).posts.length,1);
+ const path=search.posts[0].mediaPath;
+ await req(path,null,undefined,'GET',401);
+ assert.deepEqual(await req(path,c.token),postBytes);
+ const partial=await fetch(root+path,{headers:{Authorization:'Bearer '+b.token,Range:'bytes=5-15'}});
+ assert.equal(partial.status,206);assert.deepEqual(Buffer.from(await partial.arrayBuffer()),postBytes.subarray(5,16));
+ console.log('PASS public discovery publish/search/author/deep-link/range; private attachment cannot publish');
  for(const mode of ['groups','topics']){
   const room=await req('/api/'+mode,a.token,{...(mode==='groups'?{name:'QA group'}:{title:'QA topic'}),members:[b.user.username]},'POST',201);
   const path='/api/'+mode+'/'+room.id;

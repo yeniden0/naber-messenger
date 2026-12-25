@@ -779,6 +779,7 @@ app.delete('/api/statuses/:id', auth, asyncRoute(async (req, res) => {
 
 // Naber Keşfet: public-feed posts with independent like and eye-support toggles.
 app.get('/api/discover/posts', auth, asyncRoute(async(req,res)=>{
+ const filter=z.object({q:z.string().trim().max(120).default(''),author:usernameSchema.optional(),id:uuidSchema.optional(),offset:z.coerce.number().int().min(0).max(10000).default(0)}).parse(req.query);
  const q=await db.query(`
   SELECT p.id,p.caption,p.media_data AS "mediaData",p.media_type AS "mediaType",ma.id AS "storedMediaId",ma.object_key AS "storedObjectKey",
          p.created_at AS "createdAt",u.username AS author,
@@ -788,16 +789,33 @@ app.get('/api/discover/posts', auth, asyncRoute(async(req,res)=>{
          EXISTS(SELECT 1 FROM discover_likes l WHERE l.post_id=p.id AND l.user_id=$1) AS "liked",
          EXISTS(SELECT 1 FROM discover_boosts b WHERE b.post_id=p.id AND b.user_id=$1) AS "boosted"
   FROM discover_posts p JOIN users u ON u.id=p.author_id LEFT JOIN media_attachments ma ON p.media_data='media:'||ma.id::text AND ma.is_public=true AND ma.completed_at IS NOT NULL
+  WHERE ($2='' OR strpos(lower(p.caption),lower($2))>0 OR strpos(lower(u.username),lower($2))>0) AND ($3='' OR u.username=$3) AND ($5::uuid IS NULL OR p.id=$5::uuid)
   ORDER BY ((SELECT count(*) FROM discover_boosts b WHERE b.post_id=p.id)*3 +
             (SELECT count(*) FROM discover_likes l WHERE l.post_id=p.id)) DESC,
-           p.created_at DESC LIMIT 100`,[req.user.id]);
+           p.created_at DESC,p.id DESC LIMIT 100 OFFSET $4`,[req.user.id,filter.q.replace(/^@/,''),filter.author?.toLowerCase()||'',filter.offset,filter.id||null]);
  const ids=q.rows.map(x=>x.id);
  let comments=[];
  if(ids.length) comments=(await db.query(`
   SELECT c.id,c.post_id AS "postId",c.body,u.username AS author,c.created_at AS "createdAt"
   FROM discover_comments c JOIN users u ON u.id=c.user_id
   WHERE c.post_id=ANY($1::uuid[]) ORDER BY c.created_at ASC`,[ids])).rows;
- res.json({posts:q.rows.map(p=>({...p,mediaData:p.storedObjectKey?presignMediaUrl('GET',p.storedObjectKey,900):p.mediaData,comments:comments.filter(c=>c.postId===p.id)}))});
+ res.json({posts:q.rows.map(p=>{const {storedObjectKey,...post}=p;return {...post,mediaPath:storedObjectKey?'/api/discover/posts/'+p.id+'/media':null,mediaData:storedObjectKey?presignMediaUrl('GET',storedObjectKey,900):p.mediaData,comments:comments.filter(c=>c.postId===p.id)}})});
+}));
+app.get('/api/discover/posts/:id/media',auth,asyncRoute(async(req,res)=>{
+ const q=await db.query(`SELECT ma.object_key,ma.mime_type FROM discover_posts p JOIN media_attachments ma ON p.media_data='media:'||ma.id::text WHERE p.id=$1 AND ma.is_public=true AND ma.completed_at IS NOT NULL AND ma.media_type=p.media_type`,[uuidSchema.parse(req.params.id)]);
+ if(!q.rowCount)return res.status(404).json({error:'Paylaşım bulunamadı.'});
+ const range=req.headers.range;
+ if(range&&!/^bytes=(?:[0-9]+-[0-9]*|-[0-9]+)$/.test(range))return res.status(416).end();
+ const abort=new AbortController();res.once('close',()=>abort.abort());
+ const upstream=await fetch(presignMediaUrl('GET',q.rows[0].object_key,900),{signal:abort.signal,headers:range?{Range:range}:{}});
+ if(upstream.status===416){await upstream.body?.cancel();const contentRange=upstream.headers.get('content-range');if(contentRange)res.setHeader('Content-Range',contentRange);return res.status(416).end();}
+ if(!upstream.ok||!upstream.body){await upstream.body?.cancel();return res.status(502).json({error:'Paylaşım medyası okunamadı.'});}
+ res.status(upstream.status);
+ res.setHeader('Content-Type',q.rows[0].mime_type);
+ res.setHeader('Cache-Control','private, no-store');
+ for(const header of ['content-length','content-range','accept-ranges']){const value=upstream.headers.get(header);if(value)res.setHeader(header,value);}
+ try{await pipeline(Readable.fromWeb(upstream.body),res);}catch(error){if(!res.destroyed)res.destroy(error);}
+
 }));
 app.post('/api/discover/posts', auth, asyncRoute(async(req,res)=>{
  const data=z.object({

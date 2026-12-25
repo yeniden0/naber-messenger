@@ -12,7 +12,7 @@
 .discover-compose-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .discover-upload{display:inline-flex;align-items:center;justify-content:center;margin:0;padding:10px 12px;border-radius:12px;background:#eaf0f4;color:#38576a;cursor:pointer;font-size:13px;font-weight:750}
 .discover-compose-row button{margin-left:auto;padding:10px 16px}
-.discover-feed{padding:10px;display:grid;gap:12px}
+.discover-feed{padding:8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}.discover-feed .discover-toolbar{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.discover-feed:not(.detail-open) .discover-card{cursor:pointer;position:relative;border-radius:4px;aspect-ratio:4/5}.discover-feed:not(.detail-open) .discover-card-media{height:100%;width:100%;object-fit:cover}.discover-feed:not(.detail-open) .discover-card-head,.discover-feed:not(.detail-open) .discover-card-caption,.discover-feed:not(.detail-open) .discover-actions,.discover-feed:not(.detail-open) .discover-comments{display:none}.discover-feed.detail-open{grid-template-columns:1fr}.discover-feed.detail-open .discover-card:not(.expanded){display:none}.discover-feed .foot{grid-column:1/-1}
 .discover-card{overflow:hidden;border:1px solid #e4e9ed;border-radius:16px;background:#fff;box-shadow:0 2px 8px #1b30400a}
 .discover-card-head{padding:12px 14px;display:flex;align-items:center;gap:9px}
 .discover-card-avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#eaf0f4;color:#38576a;font-weight:800}
@@ -598,7 +598,7 @@ const showMsg=(t,bad=false)=>{const el=$('app').classList.contains('hidden')?$('
 const api=async(path,body,method='POST',auth=true)=>{const r=await fetch('/api'+path,{method,headers:{'Content-Type':'application/json',...(auth&&token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Sunucu isteği başarısız ('+r.status+')');return d};
 const setTab=name=>{['login','register','recover'].forEach(x=>{$(x+'Form').classList.toggle('hidden',x!==name);$('tab'+x[0].toUpperCase()+x.slice(1)).classList.toggle('active',x===name)});$('msg').classList.add('hidden')};
 const store=()=>{localStorage.setItem('nova_token',token);localStorage.setItem('nova_user',me.username);if(privateKey)localStorage.setItem('nova_private_'+me.username,b64(privateKey))};
-const enter=(d,secret)=>{token=d.token;me=d.user;privateKey=secret;store();$('auth').classList.add('hidden');$('app').classList.remove('hidden');$('accountMenuName').textContent='@'+me.username;$('topRight').textContent='@'+me.username;connect();renderConversations();renderGroups();renderTopics()};
+const enter=(d,secret)=>{token=d.token;me=d.user;privateKey=secret;store();$('auth').classList.add('hidden');$('app').classList.remove('hidden');$('accountMenuName').textContent='@'+me.username;$('topRight').textContent='@'+me.username;connect();renderConversations();renderGroups();renderTopics();if(discoverRequestId)document.querySelector('[data-directory-tab=discover]')?.click()};
 const makeVault=(priv,recovery)=>{const nonce=sodium.randombytes_buf(sodium.crypto_secretbox_NONCEBYTES);return JSON.stringify({nonce:b64(nonce),cipher:b64(sodium.crypto_secretbox_easy(priv,nonce,recovery))})};
 const openVault=(vault,key)=>{const v=JSON.parse(vault);const clear=sodium.crypto_secretbox_open_easy(unb64(v.cipher),unb64(v.nonce),key);if(!clear)throw Error('Kurtarma anahtarı yanlış.');return clear};
 const makePasswordVault=async(priv,password)=>{if(!priv||!password)throw Error('Özel anahtar veya şifre eksik.');const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt']);const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,priv);return JSON.stringify({v:1,kdf:'PBKDF2-SHA256',iterations:310000,salt:b64(salt),nonce:b64(iv),cipher:b64(new Uint8Array(cipher))})};
@@ -693,21 +693,32 @@ $('newTopic').onclick=async()=>{
  const names=(prompt('Katılımcı kullanıcı adları (virgülle ayırın; yalnızca kendiniz için boş bırakın):')||'').split(',').map(x=>x.trim().replace(/^@/,'')).filter(Boolean);
  try{const t=await api('/topics',{title:title.trim(),members:names});await renderTopics();await openTopic(t.id,t.title);showMsg('Konu oluşturuldu.')}catch(e){showMsg('Konu oluşturulamadı: '+e.message,true)}
 };
+let discoverAuthor='',discoverRequestId=new URLSearchParams(location.search).get('discover')||'',discoverRequestSeq=0;
+if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(discoverRequestId))discoverRequestId='';
 const renderDiscover=async()=>{
+ const seq=++discoverRequestSeq;
+
  const root=$('discoverFeed');if(!root||!me)return;
  try{
-  const data=await api('/discover/posts',undefined,'GET');root.innerHTML='';
-  const q=($('topicSearch')?.value||'').trim().toLocaleLowerCase('tr-TR');
-  const posts=(data.posts||[]).filter(p=>!q||('@'+p.author+' '+p.caption).toLocaleLowerCase('tr-TR').includes(q));
+  const q=($('topicSearch')?.value||'').trim(),wanted=discoverRequestId;
+  const data=await api('/discover/posts?q='+encodeURIComponent(q)+(discoverAuthor?'&author='+encodeURIComponent(discoverAuthor):'')+(wanted?'&id='+encodeURIComponent(wanted):''),undefined,'GET');
+  if(seq!==discoverRequestSeq||!me)return;
+  root.innerHTML='';root.classList.remove('detail-open');
+  const toolbar=document.createElement('div');toolbar.className='discover-toolbar';root.append(toolbar);
+  if(discoverAuthor){const back=document.createElement('button');back.textContent='‹ Keşfet';back.onclick=()=>{discoverAuthor='';$('topicSearch').value='';void renderDiscover()};const name=document.createElement('b');name.textContent='@'+discoverAuthor;toolbar.append(back,name);if(discoverAuthor!==me.username){const chat=document.createElement('button');chat.textContent='Mesaj yaz';chat.onclick=()=>void openChat(discoverAuthor);toolbar.append(chat)}}
+  const posts=(data.posts||[]).filter(p=>!wanted||p.id===wanted);
   if(!posts.length){const empty=document.createElement('div');empty.className='foot';empty.textContent=q?'Aramanızla eşleşen paylaşım bulunamadı.':'Henüz paylaşım yok. İlk paylaşımı sen yap.';root.append(empty);return}
   for(const p of posts){
-   const card=document.createElement('article');card.className='discover-card';
+   const card=document.createElement('article');card.className='discover-card';card.tabIndex=0;card.setAttribute('aria-label','@'+p.author+' paylaşımını aç');
+   const expand=()=>{if(card.classList.contains('expanded'))return;root.classList.add('detail-open');card.classList.add('expanded');card.tabIndex=-1;if(media.tagName==='VIDEO'){media.controls=true;media.muted=false;}const back=document.createElement('button');back.textContent='‹ Keşfet';toolbar.prepend(back);back.onclick=()=>{discoverRequestId='';void renderDiscover()};card.scrollIntoView({block:'nearest'});};
+   card.onclick=()=>expand();card.onkeydown=e=>{if(e.target===card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();expand()}};
+
    const head=document.createElement('div');head.className='discover-card-head';
    const avatar=document.createElement('div');avatar.className='discover-card-avatar';avatar.textContent=(p.author||'?')[0].toUpperCase();
-   const author=document.createElement('b');author.textContent='@'+p.author;head.append(avatar,author);
+   const author=document.createElement('button');author.type='button';author.textContent='@'+p.author+' ›';author.onclick=e=>{e.stopPropagation();discoverRequestId='';discoverAuthor=p.author;$('topicSearch').value='';void renderDiscover()};head.append(avatar,author);
    const media=p.mediaType==='video'?document.createElement('video'):document.createElement('img');
    media.className='discover-card-media';media.src=p.mediaData;
-   if(p.mediaType==='video'){media.controls=true;media.playsInline=true;media.preload='metadata'}else{media.alt='@'+p.author+' paylaşımı';media.loading='lazy'}
+   if(p.mediaType==='video'){media.controls=false;media.playsInline=true;media.preload='metadata';media.muted=true}else{media.alt='@'+p.author+' paylaşımı';media.loading='lazy'}
    const caption=document.createElement('div');caption.className='discover-card-caption';caption.textContent=p.caption||'';
    const actions=document.createElement('div');actions.className='discover-actions';
    const like=document.createElement('button');like.type='button';like.className='discover-action'+(p.liked?' active':'');like.innerHTML=(p.liked?'♥':'♡')+' <span>Beğen</span> <b>'+p.likeCount+'</b>';
@@ -720,7 +731,7 @@ const renderDiscover=async()=>{
    boost.onclick=async()=>{try{const d=await api('/discover/posts/'+p.id+'/boost',{});p.boosted=d.active;p.boostCount=d.count;boost.classList.toggle('active',p.boosted);boost.innerHTML=(p.boosted?'◉':'◎')+' <span>Hityap</span> <b>'+p.boostCount+'</b>'}catch(e){showMsg('Hityap desteği kaydedilemedi: '+e.message,true)}};
    const share=document.createElement('button');share.type='button';share.className='discover-action';share.innerHTML='➤ <span>Gönder</span>';
    share.title='Paylaşımı gönder veya bağlantısını paylaş';
-   share.onclick=async()=>{const shareData={title:'Naber | Keşfet',text:('@'+p.author+' paylaşımı'+(p.caption?' — '+p.caption:'')),url:location.origin};try{if(navigator.share){await navigator.share(shareData)}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareData.text+' '+shareData.url);showMsg('Paylaşım bağlantısı kopyalandı.')}else{prompt('Paylaşım metnini kopyalayın:',shareData.text+' '+shareData.url)}}catch(e){if(e.name!=='AbortError')showMsg('Paylaşım açılamadı: '+e.message,true)}};
+   share.onclick=async()=>{const shareData={title:'Naber | Keşfet',text:('@'+p.author+' paylaşımı'+(p.caption?' — '+p.caption:'')),url:location.origin+'/?discover='+encodeURIComponent(p.id)};try{if(navigator.share){await navigator.share(shareData)}else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareData.text+' '+shareData.url);showMsg('Paylaşım bağlantısı kopyalandı.')}else{prompt('Paylaşım metnini kopyalayın:',shareData.text+' '+shareData.url)}}catch(e){if(e.name!=='AbortError')showMsg('Paylaşım açılamadı: '+e.message,true)}};
    actions.append(like,commentAction,boost,share);
    const comments=document.createElement('div');comments.className='discover-comments';
    for(const c of p.comments||[]){const row=document.createElement('div');row.className='discover-comment';const b=document.createElement('b');b.textContent='@'+c.author+' ';row.append(b,document.createTextNode(c.body));comments.append(row)}
@@ -728,15 +739,16 @@ const renderDiscover=async()=>{
    const input=document.createElement('input');input.type='text';input.maxLength=1000;input.placeholder='Yorum yaz…';input.required=true;
    const send=document.createElement('button');send.type='submit';send.textContent='Yorumu gönder';form.append(input,send);
    form.onsubmit=async e=>{e.preventDefault();const body=input.value.trim();if(!body)return;send.disabled=true;try{const c=await api('/discover/posts/'+p.id+'/comments',{body});const row=document.createElement('div');row.className='discover-comment';const b=document.createElement('b');b.textContent='@'+c.author+' ';row.append(b,document.createTextNode(c.body));form.before(row);input.value=''}catch(err){showMsg('Yorum gönderilemedi: '+err.message,true)}finally{send.disabled=false}};
-   comments.append(form);card.append(head,media);if(p.caption)card.append(caption);card.append(actions,comments);root.append(card);
+   comments.append(form);card.append(head,media);if(p.caption)card.append(caption);card.append(actions,comments);root.append(card);if(wanted===p.id)expand();
   }
- }catch(e){root.innerHTML='';const err=document.createElement('div');err.className='foot';err.textContent='Keşfet yüklenemedi: '+e.message;root.append(err)}
+ }catch(e){if(seq!==discoverRequestSeq)return;root.innerHTML='';const err=document.createElement('div');err.className='foot';err.textContent='Keşfet yüklenemedi: '+e.message;root.append(err)}
 };
 $('discoverFile').onchange=()=>{const f=$('discoverFile').files?.[0];$('discoverFileName').textContent=f?f.name+' · '+(f.size/1024/1024).toFixed(1)+' MB':'Fotoğraf 25 MB · Video 100 MB';$('publishDiscover').disabled=!f};
 $('publishDiscover').onclick=async()=>{
  let file=$('discoverFile').files?.[0];const btn=$('publishDiscover');if(!file)return;
  const isVideo=file.type.startsWith('video/'),isImage=file.type.startsWith('image/');
  if(!isVideo&&!isImage){showMsg('Desteklenmeyen dosya türü.',true);return}
+ if(!confirm('Bu içerik Keşfet’te herkese açık yayınlanacak. Devam edilsin mi?'))return;
  btn.disabled=true;btn.textContent='Yükleniyor…';
  try{
   if(isImage)file=await optimizeChatImage(file);
@@ -752,12 +764,12 @@ $('publishDiscover').onclick=async()=>{
  }catch(e){showMsg('Paylaşım yapılamadı: '+e.message,true)}finally{btn.disabled=false;btn.textContent='Paylaş'}
 };
 const directoryPlaceholders={chats:'Sohbetlerde ara...',topics:'Konu başlığı ara...',groups:'Grup ara...',discover:'Keşfet içinde ara...'};
-let activeDirectoryTab='chats';
+let activeDirectoryTab='chats',discoverSearchTimer;
 const applyDirectorySearch=()=>{
  const q=$('topicSearch').value.trim().toLocaleLowerCase('tr-TR');
  const panel=document.querySelector('[data-directory-panel="'+activeDirectoryTab+'"]');if(!panel)return;
  if(activeDirectoryTab==='topics'){void renderTopics();return}
- if(activeDirectoryTab==='discover'){void renderDiscover();return}
+ if(activeDirectoryTab==='discover'){clearTimeout(discoverSearchTimer);discoverSearchTimer=setTimeout(()=>void renderDiscover(),250);return}
  const selectors=activeDirectoryTab==='chats'?['.conv']:activeDirectoryTab==='groups'?['#groupList .contact']:[];
  for(const selector of selectors)panel.querySelectorAll(selector).forEach(row=>{row.style.display=!q||row.textContent.toLocaleLowerCase('tr-TR').includes(q)?'':'none'});
 };
@@ -767,7 +779,7 @@ document.querySelectorAll('[data-directory-tab]').forEach(tab=>tab.addEventListe
  document.querySelectorAll('[data-directory-panel]').forEach(p=>p.classList.toggle('active',p.dataset.directoryPanel===activeDirectoryTab));
  $('topicSearch').value='';$('topicSearch').placeholder=directoryPlaceholders[activeDirectoryTab];applyDirectorySearch();if(activeDirectoryTab==='discover')void renderDiscover();
 }));
-$('topicSearch').addEventListener('input',applyDirectorySearch);
+$('topicSearch').addEventListener('input',()=>{if(activeDirectoryTab==='discover')discoverRequestId='';applyDirectorySearch()});
 const renderGroups=async()=>{
  const root=$('groupList');if(!root||!me)return;
  try{const data=await api('/groups',undefined,'GET');root.innerHTML='';

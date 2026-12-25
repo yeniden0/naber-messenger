@@ -5,6 +5,8 @@ import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAu
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
+import { DiscoverScreen } from '../lib/discover';
 import * as FileSystem from 'expo-file-system/legacy';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { Image as ImageCompressor, Video as VideoCompressor } from 'react-native-compressor';
@@ -25,8 +27,9 @@ type ChatMessage = { id: string; text: string; mine: boolean; createdAt?: string
 
 type Room = { id: string; name?: string; title?: string; memberCount: number; createdAt?: string; createdBy?: string };
 type RoomMember = { id: string; username: string; publicKey: string };
-type RoomMode = 'direct' | 'groups' | 'topics';
+type RoomMode = 'direct' | 'groups' | 'topics' | 'discover';
 type MediaKind = 'image' | 'video' | 'audio' | 'document';
+type MediaQuality = 'standard' | 'hd';
 type MediaSource = { uri: string; name: string; mime: string; duration?: number };
 
 function NativeAudio({ uri }: { uri: string }) {
@@ -48,6 +51,12 @@ function NativeAudio({ uri }: { uri: string }) {
 function MediaMessage({ item, uri }: { item: ChatMessage; uri?: string }) {
   let payload;
   try { payload = JSON.parse(item.text); } catch {}
+  const locationMatch = item.text.match(/^📍 Konumum: (https:\/\/maps\.google\.com\/\?q=(-?[0-9]+(?:\.[0-9]+)?),(-?[0-9]+(?:\.[0-9]+)?))$/);
+  if (locationMatch && Math.abs(Number(locationMatch[2]))<=90 && Math.abs(Number(locationMatch[3]))<=180) return (
+    <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(locationMatch[1]).catch(()=>Alert.alert('Harita açılamadı'))}>
+      <Text style={s.messageText}>📍 Konum paylaşıldı</Text><Text style={s.link}>Haritada aç</Text>
+    </Pressable>
+  );
   if (!payload?.mediaId) return <Text style={s.messageText}>{item.text}</Text>;
   if (!uri) return <Text style={s.messageText}>Dosya indiriliyor…</Text>;
   if (payload.type === 'image') return <Image source={{uri}} style={{width:250,height:220,borderRadius:12}} resizeMode="contain" />;
@@ -113,6 +122,8 @@ export default function Home() {
   const [mediaBusy, setMediaBusy] = useState(false);
   const [recordingVoice, setRecordingVoice] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
+  const [locationBusy,setLocationBusy]=useState(false);
+  const locationInFlight=useRef(false);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const audioSession = useRef('');
   const voiceAction = useRef<((send: boolean) => Promise<void>) | null>(null);
@@ -229,7 +240,7 @@ export default function Home() {
     currentPeer: peerRef.current, current: meRef.current, active: roomRef.current, sessionToken: tokenRef.current
   });
 
-  const sendMedia = async (kind: MediaKind, source?: MediaSource, target = captureMediaTarget()) => {
+  const sendMedia = async (kind: MediaKind, source?: MediaSource, target = captureMediaTarget(), quality: MediaQuality = 'hd') => {
     const { currentPeer, current, active, sessionToken } = target;
     if ((!currentPeer && !active) || !current) { Alert.alert('Naber', 'Önce bir sohbet açın.'); return; }
     if (mediaInFlight.current) return;
@@ -252,16 +263,16 @@ export default function Home() {
         if (!permission.granted) throw new Error('Fotoğraf ve video erişim izni verilmedi.');
         const result = await ImagePicker.launchImageLibraryAsync({
           mediaTypes: kind === 'image' ? ['images'] : ['videos'],
-          quality: 0.75,
-          videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
+          quality: 1,
+          videoQuality: ImagePicker.UIImagePickerControllerQualityType.High,
           exif: false
         });
         if (result.canceled || !result.assets.length) return;
         const asset = result.assets[0];
         const extension = kind === 'video' ? '.mp4' : '.jpg';
         const uri = kind === 'video'
-          ? await VideoCompressor.compress(asset.uri, { compressionMethod: 'auto', preserveMetadata: false }, () => {})
-          : await ImageCompressor.compress(asset.uri, { compressionMethod: 'auto', maxWidth: 2560, maxHeight: 2560, quality: 0.85 });
+          ? await VideoCompressor.compress(asset.uri, { compressionMethod: 'manual', maxSize: quality==='hd'?1280:854, bitrate: quality==='hd'?4000000:1800000, preserveMetadata: false }, () => {})
+          : await ImageCompressor.compress(asset.uri, { compressionMethod: 'manual', maxWidth: quality==='hd'?4096:1600, maxHeight:quality==='hd'?4096:1600, quality:quality==='hd'?0.9:0.75, output:'jpg' });
         selected = {
           uri, name: (asset.fileName || 'naber').replace(/\.[^.]+$/, '') + extension,
           mime: kind === 'video' ? 'video/mp4' : 'image/jpeg',
@@ -380,17 +391,70 @@ export default function Home() {
     } finally { setVoiceBusy(false); }
   };
 
+  const sendLocation = () => {
+    const target=captureMediaTarget();
+    if(!target.current||(!target.currentPeer&&!target.active)||locationInFlight.current)return;
+    const label=target.active?'bu sohbetin üyeleriyle':'@'+target.currentPeer!.username+' ile';
+    Alert.alert('Konum paylaş', 'Şu anki konumun '+label+' uçtan uca şifreli mesaj olarak paylaşılacak. Canlı takip açılmaz.', [
+      {text:'Vazgeç',style:'cancel'},
+      {text:'Konumumu gönder',onPress:async()=>{
+        if(locationInFlight.current)return;
+        const unchanged=()=>tokenRef.current===target.sessionToken&&meRef.current===target.current&&roomRef.current===target.active&&peerRef.current===target.currentPeer;
+        if(!unchanged())return;
+        locationInFlight.current=true;setLocationBusy(true);
+        try{
+          const permission=await Location.requestForegroundPermissionsAsync();
+          if(!permission.granted)throw new Error('Konum izni verilmedi.');
+          if(!unchanged())return;
+          const {coords}=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.Balanced});
+          if(!unchanged())return;
+          if(!Number.isFinite(coords.latitude)||!Number.isFinite(coords.longitude)||Math.abs(coords.latitude)>90||Math.abs(coords.longitude)>180)throw new Error('Geçerli konum alınamadı.');
+          const text='📍 Konumum: https://maps.google.com/?q='+coords.latitude.toFixed(6)+','+coords.longitude.toFixed(6);
+          const plain=sodium.from_string(text);
+          if(!privateRef.current)throw new Error('Özel anahtar açık değil.');
+          if(target.active){
+            const room=target.active,latest=await api(`/api/${room.mode}/${room.id}/members`,undefined,'GET',target.sessionToken);
+            if(!unchanged())return;
+            const ciphertexts:Record<string,string>={};
+            for(const member of latest.members||[])ciphertexts[member.id]=b64(sodium.crypto_box_seal(plain,unb64(member.publicKey)));
+            const sent=await api(`/api/${room.mode}/${room.id}/messages`,{ciphertexts},'POST',target.sessionToken);
+            if(unchanged())setRoomMessages(previous=>[...previous,{id:sent.id,text,mine:true,createdAt:sent.createdAt}].slice(-300));
+          }else{
+            const other=target.currentPeer!,owner=target.current!;
+            const sent=await api('/api/messages',{to:other.username,ciphertext:b64(sodium.crypto_box_seal(plain,unb64(other.publicKey))),senderCiphertext:b64(sodium.crypto_box_seal(plain,unb64(owner.publicKey)))},'POST',target.sessionToken);
+            if(tokenRef.current===target.sessionToken)await saveMessage(other.username,{id:sent.id,text,mine:true,createdAt:sent.createdAt});
+          }
+        }catch(error:any){if(tokenRef.current===target.sessionToken)Alert.alert('Konum gönderilemedi',error.message||'Konum alınamadı.');}
+        finally{locationInFlight.current=false;setLocationBusy(false);}
+      }}
+    ]);
+  };
+
+  const chooseMediaQuality=(kind:'image'|'video'|'document')=>{
+    const target=captureMediaTarget();
+    if(kind==='document'){void sendMedia(kind,undefined,target);return;}
+    const pick=(quality:MediaQuality)=>{
+      if(tokenRef.current===target.sessionToken&&peerRef.current===target.currentPeer&&roomRef.current===target.active)void sendMedia(kind,undefined,target,quality);
+    };
+    Alert.alert('Gönderim kalitesi',kind==='image'?'Standart daha az veri kullanır; HD daha fazla ayrıntı korur.':'Standart 480p sınıfı, HD 720p sınıfı. Video sınırı 100 MB.',[
+      {text:'Vazgeç',style:'cancel'},{text:'Standart',onPress:()=>pick('standard')},{text:'HD',onPress:()=>pick('hd')}
+    ]);
+  };
+
   const renderMediaActions = () => (
     <View style={s.mediaActions}>
       {(['image', 'video', 'document'] as const).map((kind, index) => (
         <Pressable key={kind} accessibilityRole="button" style={({pressed}) => [s.mediaButton, pressed && s.pressed]} disabled={mediaBusy || recordingVoice || voiceBusy}
-          onPress={() => void sendMedia(kind)}>
+          onPress={() => chooseMediaQuality(kind)}>
           <Text style={s.mediaButtonText}>{['Fotoğraf', 'Video', 'Belge'][index]}</Text>
         </Pressable>
       ))}
       <Pressable accessibilityRole="button" style={({pressed}) => [s.mediaButton, pressed && s.pressed]} disabled={mediaBusy || voiceBusy}
         onPress={() => recordingVoice ? void voiceAction.current?.(true) : void startVoice()}>
         <Text style={s.mediaButtonText}>{recordingVoice ? 'Durdur ve gönder' : 'Ses kaydet'}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" style={s.mediaButton} disabled={locationBusy || mediaBusy || recordingVoice || voiceBusy} onPress={sendLocation}>
+        <Text style={s.mediaButtonText}>{locationBusy?'Konum alınıyor…':'Konum'}</Text>
       </Pressable>
       {recordingVoice && <Pressable accessibilityRole="button" style={({pressed}) => [s.mediaButton, pressed && s.pressed]} onPress={() => void voiceAction.current?.(false)}>
         <Text style={s.mediaButtonText}>İptal</Text>
@@ -708,7 +772,7 @@ export default function Home() {
     const members = [...new Set(memberNames.split(/[ ,;]+/).map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
     try {
       setRoomBusy(true);
-      if (roomMode === 'direct') throw new Error('Önce Gruplar veya Konular sekmesini seçin.');
+      if (roomMode !== 'groups' && roomMode !== 'topics') throw new Error('Önce Gruplar veya Konular sekmesini seçin.');
       const mode: 'groups' | 'topics' = roomMode === 'groups' ? 'groups' : 'topics';
       if (mode === 'groups' && members.length === 0) throw new Error('Grup oluşturmak için en az bir kullanıcı adı ekleyin.');
       const result = await api(mode === 'groups' ? '/api/groups' : '/api/topics', mode === 'groups' ? { name, members } : { title: name, members });
@@ -1238,12 +1302,12 @@ export default function Home() {
         <Pressable style={s.newChatButton} onPress={() => setPeer(null)}><Text style={s.newChatPlus}>＋</Text></Pressable>
       </View>
 
-      <View style={s.shareRow}>
+      {roomMode !== 'discover' && <View style={s.shareRow}>
         <Text style={s.small}>Kişisel bağlantın</Text>
         <Pressable onPress={() => Share.share({ message: `Naber’de benimle sohbet et: ${APP_LINK_BASE ? `${APP_LINK_BASE}/u/${me?.username}` : `naber://user/${me?.username}`}` })}>
           <Text style={s.link}>Paylaş</Text>
         </Pressable>
-      </View>
+      </View>}
 
       {roomMode === 'direct' ? <View style={s.searchRow}>
         <TextInput
@@ -1262,9 +1326,10 @@ export default function Home() {
         <Pressable style={[s.roomTab,roomMode==='direct'&&s.roomTabActive]} onPress={() => { setRoomMode('direct'); setActiveRoom(null); roomRef.current=null; setPeer(null); }}><Text style={s.roomTabText}>Birebir</Text></Pressable>
         <Pressable style={[s.roomTab,roomMode==='groups'&&s.roomTabActive]} onPress={() => { setRoomMode('groups'); setActiveRoom(null); roomRef.current=null; setPeer(null); void refreshRooms(); }}><Text style={s.roomTabText}>Gruplar</Text></Pressable>
         <Pressable style={[s.roomTab,roomMode==='topics'&&s.roomTabActive]} onPress={() => { setRoomMode('topics'); setActiveRoom(null); roomRef.current=null; setPeer(null); void refreshRooms(); }}><Text style={s.roomTabText}>Konular</Text></Pressable>
+        <Pressable style={[s.roomTab,roomMode==='discover'&&s.roomTabActive]} onPress={() => { Keyboard.dismiss();setRoomMode('discover');setActiveRoom(null);roomRef.current=null;peerRef.current=null;setPeer(null); }}><Text style={s.roomTabText}>Keşfet</Text></Pressable>
       </View>
       </>}
-      {roomMode !== 'direct' && !activeRoom ? (
+      {(roomMode === 'groups' || roomMode === 'topics') && !activeRoom ? (
         <View style={s.roomPanel}>
           <Text style={s.heading}>{roomMode==='groups'?'Gruplarım':'Konu sohbetlerim'}</Text>
           <TextInput style={s.input} placeholder={roomMode==='groups'?'Grup adı':'Konu başlığı'} value={roomName} onChangeText={setRoomName} />
@@ -1278,6 +1343,7 @@ export default function Home() {
           </ScrollView>
         </View>
       ) : null}
+      {roomMode === 'discover' && !inConversation && me ? <DiscoverScreen api={api} apiBase={API} sessionToken={token} username={me.username} onChat={openChat} /> : null}
       {activeRoom ? (
         <>
           <View style={s.chatHeader}>
@@ -1382,7 +1448,7 @@ export default function Home() {
         </ScrollView>
       ) : null}
 
-      {!inConversation && <Text style={s.note}>
+      {!inConversation && roomMode !== 'discover' && <Text style={s.note}>
         Mesajlar cihazında saklanır. Teslim edilmemiş şifreli mesajlar alıcı teslim alana kadar sunucuda bekler.
       </Text>}
     </KeyboardAvoidingView>

@@ -121,3 +121,28 @@ test('group and topic owner changes share a transactional lock with message reci
   assert.ok(mobile.includes('removeRoomMember'));
   assert.ok(mobile.includes('deleteRoom'));
 });
+
+test('native location is explicitly user-confirmed, foreground-only, and sealed into chat', () => {
+ const mobile=readFileSync(new URL('../mobile/app/index.tsx',import.meta.url),'utf8');
+ const config=JSON.parse(readFileSync(new URL('../mobile/app.json',import.meta.url),'utf8'));
+ assert.match(mobile,/Alert\.alert\('Konum paylaş'/);
+ assert.match(mobile,/Location\.requestForegroundPermissionsAsync/);
+ assert.match(mobile,/Location\.getCurrentPositionAsync/);
+ const location=mobile.slice(mobile.indexOf('const sendLocation'),mobile.indexOf('const chooseMediaQuality'));
+ assert.match(location,/crypto_box_seal/);
+ assert.doesNotMatch(location,/requestBackgroundPermissionsAsync|watchPositionAsync/);
+ const plugin=config.expo.plugins.find(x=>Array.isArray(x)&&x[0]==='expo-location');
+ assert.equal(plugin[1].isIosBackgroundLocationEnabled,false);
+ assert.equal(plugin[1].isAndroidBackgroundLocationEnabled,false);
+});
+test('discover has a native three-column grid and public-only explicit publication', () => {
+ const mobile=readFileSync(new URL('../mobile/app/index.tsx',import.meta.url),'utf8');
+ const discover=readFileSync(new URL('../mobile/lib/discover.tsx',import.meta.url),'utf8');
+ assert.match(mobile,/roomMode==='discover'/);
+ assert.match(discover,/numColumns=\{3\}/);
+ assert.match(discover,/Herkese açık paylaşım/);
+ assert.match(discover,/purpose:'discover'/);
+ assert.match(server,/ma\.is_public=true AND ma\.completed_at IS NOT NULL AND ma\.media_type=p\.media_type/);
+ assert.match(server,/app\.get\('\/api\/discover\/posts\/:id\/media',auth/);
+ assert.match(mobile,/Standart.*HD/);
+});

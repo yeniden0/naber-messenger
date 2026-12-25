@@ -30,6 +30,17 @@
           "cameraPermission": "Naber görüntülü aramalar için kamera erişimi kullanır.",
           "microphonePermission": "Naber sesli mesajlar ve aramalar için mikrofon erişimi kullanır."
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Naber yalnızca siz konum göndermeyi seçtiğinizde mevcut konumu kullanır.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false,
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false
+        }
       ]
     ],
     "ios": {
@@ -44,9 +55,7 @@
     "experiments": {
       "typedRoutes": false
     },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.1.0-location-discover-v1",
     "splash": {
       "backgroundColor": "#122231",
       "resizeMode": "contain"
