@@ -568,6 +568,78 @@ app.post('/api/messages/:id/ack', auth, asyncRoute(async (req, res) => {
 }));
 
 
+
+const roomTables = {
+  groups: { room:'chat_groups', members:'group_members', key:'group_id', messages:'group_messages' },
+  topics: { room:'topics', members:'topic_members', key:'topic_id', messages:'topic_messages' }
+};
+const withRoomLock = async (mode, id, fn) => {
+  const tables=roomTables[mode], client=await db.connect();
+  try {
+    await client.query('BEGIN');
+    const room=await client.query(`SELECT created_by FROM ${tables.room} WHERE id=$1 FOR UPDATE`,[id]);
+    if(!room.rowCount)throw Object.assign(new Error('Sohbet bulunamadı.'),{status:404});
+    const result=await fn(client,tables,room.rows[0].created_by);
+    await client.query('COMMIT');
+    return result;
+  } catch(error) { await client.query('ROLLBACK'); throw error; }
+  finally {client.release();}
+};
+const requireRoomOwner = (actor, creator) => {
+  if(actor!==creator)throw Object.assign(new Error('Bu işlemi yalnızca sohbetin kurucusu yapabilir.'),{status:403});
+};
+for(const mode of ['groups','topics']){
+  app.post('/api/'+mode+'/:id/members',auth,asyncRoute(async(req,res)=>{
+    const id=uuidSchema.parse(req.params.id);
+    const {members}=z.object({members:z.array(usernameSchema).min(1).max(99)}).parse(req.body);
+    const names=[...new Set(members.map(x=>x.toLowerCase()).filter(x=>x!==req.user.username))];
+    if(!names.length)return res.status(400).json({error:'Eklenecek kullanıcı adı girin.'});
+    const result=await withRoomLock(mode,id,async(client,tables,creator)=>{
+      requireRoomOwner(req.user.id,creator);
+      const found=await client.query('SELECT id,username FROM users WHERE username=ANY($1::text[])',[names]);
+      if(found.rowCount!==names.length)throw Object.assign(new Error('Kullanıcılardan biri bulunamadı.'),{status:400});
+      const current=await client.query(`SELECT user_id FROM ${tables.members} WHERE ${tables.key}=$1`,[id]);
+      const ids=new Set(current.rows.map(x=>x.user_id));
+      const added=found.rows.filter(x=>!ids.has(x.id));
+      if(current.rowCount+added.length>100)throw Object.assign(new Error('En fazla 100 kişi eklenebilir.'),{status:400});
+      for(const member of added)await client.query(`INSERT INTO ${tables.members}(${tables.key},user_id) VALUES($1,$2)`,[id,member.id]);
+      const result=await client.query(`SELECT u.id,u.username,u.public_key AS "publicKey" FROM ${tables.members} m JOIN users u ON u.id=m.user_id WHERE m.${tables.key}=$1 ORDER BY m.joined_at`,[id]);
+      return {members:result.rows,added:added.map(x=>x.username)};
+    });
+    res.status(201).json(result);
+  }));
+  app.delete('/api/'+mode+'/:id/members/:userId',auth,asyncRoute(async(req,res)=>{
+    const id=uuidSchema.parse(req.params.id), userId=uuidSchema.parse(req.params.userId);
+    const result=await withRoomLock(mode,id,async(client,tables,creator)=>{
+      requireRoomOwner(req.user.id,creator);
+      if(userId===creator)throw Object.assign(new Error('Kurucu çıkarılamaz.'),{status:400});
+      await client.query(`DELETE FROM ${tables.members} WHERE ${tables.key}=$1 AND user_id=$2`,[id,userId]);
+      const rows=await client.query(`SELECT u.id,u.username,u.public_key AS "publicKey" FROM ${tables.members} m JOIN users u ON u.id=m.user_id WHERE m.${tables.key}=$1 ORDER BY m.joined_at`,[id]);
+      return {members:rows.rows};
+    });
+    res.json(result);
+  }));
+  app.delete('/api/'+mode+'/:id',auth,asyncRoute(async(req,res)=>{
+    const id=uuidSchema.parse(req.params.id);
+    await withRoomLock(mode,id,async(client,tables,creator)=>{
+      requireRoomOwner(req.user.id,creator);
+      // Room history and membership cascade; accounts and independently authorized media are untouched.
+      await client.query(`DELETE FROM ${tables.room} WHERE id=$1`,[id]);
+    });
+    res.json({ok:true});
+  }));
+}
+const saveRoomCiphertexts = (mode,id,actor,ciphertexts) => withRoomLock(mode,id,async(client,tables)=>{
+  const members=await client.query(`SELECT user_id FROM ${tables.members} WHERE ${tables.key}=$1`,[id]);
+  const allowed=new Set(members.rows.map(x=>x.user_id));
+  if(!allowed.has(actor))throw Object.assign(new Error('Bu sohbetin üyesi değilsiniz.'),{status:403});
+  if(Object.keys(ciphertexts).length!==allowed.size||Object.keys(ciphertexts).some(x=>!allowed.has(x)))
+    throw Object.assign(new Error('Üye listesi değişti; yeniden deneyin.'),{status:409});
+  const messageId=randomUUID();
+  const saved=await client.query(`INSERT INTO ${tables.messages}(id,${tables.key},sender_id,ciphertexts) VALUES($1,$2,$3,$4::jsonb) RETURNING created_at`,[messageId,id,actor,JSON.stringify(ciphertexts)]);
+  return {id:messageId,createdAt:saved.rows[0].created_at};
+});
+
 app.get('/api/groups', auth, asyncRoute(async (req, res) => {
   const q = await db.query(
     `SELECT g.id,g.name,g.created_at AS "createdAt",u.username AS "createdBy",
@@ -598,10 +670,10 @@ app.post('/api/groups', auth, asyncRoute(async (req, res) => {
   res.status(201).json({ id,name:data.name,members:found.rows.map(x=>x.username) });
 }));
 app.get('/api/groups/:id/members', auth, asyncRoute(async (req,res)=>{
- const membership=await db.query('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2',[req.params.id,req.user.id]);
+ const membership=await db.query('SELECT u.username AS creator FROM group_members m JOIN chat_groups r ON r.id=m.group_id JOIN users u ON u.id=r.created_by WHERE m.group_id=$1 AND m.user_id=$2',[req.params.id,req.user.id]);
  if(!membership.rowCount)return res.status(404).json({error:'Grup bulunamadı.'});
  const q=await db.query('SELECT u.id,u.username,u.public_key AS "publicKey" FROM group_members gm JOIN users u ON u.id=gm.user_id WHERE gm.group_id=$1 ORDER BY gm.joined_at',[req.params.id]);
- res.json({members:q.rows});
+ res.json({members:q.rows,createdBy:membership.rows[0].creator});
 }));
 app.get('/api/groups/:id/messages', auth, asyncRoute(async (req, res) => {
   const membership = await db.query('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2', [req.params.id,req.user.id]);
@@ -616,20 +688,15 @@ app.get('/api/groups/:id/messages', auth, asyncRoute(async (req, res) => {
 }));
 app.post('/api/groups/:id/messages', auth, asyncRoute(async (req, res) => {
   const data = z.object({ ciphertexts:z.record(z.string(), z.string().min(20).max(13000000)).refine(x=>Object.keys(x).length<=100) }).parse(req.body);
-  const members = await db.query('SELECT user_id FROM group_members WHERE group_id=$1', [req.params.id]);
-  if (!members.rowCount) return res.status(404).json({ error: 'Grup bulunamadı.' });
-  if (!members.rows.some(x=>x.user_id===req.user.id)) return res.status(403).json({ error: 'Bu grubun üyesi değilsiniz.' });
-  const allowed = new Set(members.rows.map(x=>x.user_id));
-  if (Object.keys(data.ciphertexts).length!==allowed.size || Object.keys(data.ciphertexts).some(x=>!allowed.has(x))) return res.status(400).json({ error: 'Her grup üyesi için ayrı şifreli mesaj gerekli.' });
-  const id=randomUUID();
-  const saved=await db.query('INSERT INTO group_messages(id,group_id,sender_id,ciphertexts) VALUES($1,$2,$3,$4::jsonb) RETURNING created_at',[id,req.params.id,req.user.id,JSON.stringify(data.ciphertexts)]);
+  const saved=await saveRoomCiphertexts('groups',uuidSchema.parse(req.params.id),req.user.id,data.ciphertexts);
+  const id=saved.id;
   for (const [userId,ciphertext] of Object.entries(data.ciphertexts)) {
     const socket=sockets.get(userId);
     if (socket?.readyState===WebSocket.OPEN) {
-      try { socket.send(JSON.stringify({type:'group_message',id,groupId:req.params.id,from:req.user.username,ciphertext,createdAt:saved.rows[0].created_at})); } catch {}
+      try { socket.send(JSON.stringify({type:'group_message',id,groupId:req.params.id,from:req.user.username,ciphertext,createdAt:saved.createdAt})); } catch {}
     }
   }
-  res.status(201).json({id,createdAt:saved.rows[0].created_at});
+  res.status(201).json({id,createdAt:saved.createdAt});
 }));
 // Topic-based conversations: each topic is a named case/event with its own E2E-encrypted thread.
 app.get('/api/topics', auth, asyncRoute(async (req,res)=>{
@@ -655,28 +722,10 @@ app.post('/api/topics', auth, asyncRoute(async (req,res)=>{
  res.status(201).json({id,title:data.title,members:found.rows.map(x=>x.username)});
 }));
 app.get('/api/topics/:id/members', auth, asyncRoute(async(req,res)=>{
- const membership=await db.query('SELECT 1 FROM topic_members WHERE topic_id=$1 AND user_id=$2',[req.params.id,req.user.id]);
+ const membership=await db.query('SELECT u.username AS creator FROM topic_members m JOIN topics r ON r.id=m.topic_id JOIN users u ON u.id=r.created_by WHERE m.topic_id=$1 AND m.user_id=$2',[req.params.id,req.user.id]);
  if(!membership.rowCount)return res.status(404).json({error:'Konu bulunamadı.'});
  const q=await db.query('SELECT u.id,u.username,u.public_key AS "publicKey" FROM topic_members tm JOIN users u ON u.id=tm.user_id WHERE tm.topic_id=$1 ORDER BY tm.joined_at',[req.params.id]);
- res.json({members:q.rows});
-}));
-app.post('/api/topics/:id/members', auth, asyncRoute(async(req,res)=>{
- const data=z.object({members:z.array(usernameSchema).min(1).max(99)}).parse(req.body);
- const topic=await db.query('SELECT created_by FROM topics WHERE id=$1',[req.params.id]);
- if(!topic.rowCount)return res.status(404).json({error:'Konu bulunamadı.'});
- if(topic.rows[0].created_by!==req.user.id)return res.status(403).json({error:'Konuya yalnızca konuyu oluşturan kişi katılımcı ekleyebilir.'});
- const names=[...new Set(data.members.map(x=>x.toLowerCase()).filter(x=>x!==req.user.username))];
- if(!names.length)return res.status(400).json({error:'Eklenecek yeni kullanıcı adı girin.'});
- const found=await db.query('SELECT id,username,public_key AS "publicKey" FROM users WHERE username=ANY($1::text[])',[names]);
- if(found.rowCount!==names.length)return res.status(400).json({error:'Katılımcılardan biri bulunamadı.'});
- const client=await db.connect();
- try{
-  await client.query('BEGIN');
-  for(const member of found.rows)await client.query('INSERT INTO topic_members(topic_id,user_id) VALUES($1,$2) ON CONFLICT(topic_id,user_id) DO NOTHING',[req.params.id,member.id]);
-  await client.query('COMMIT');
- }catch(error){await client.query('ROLLBACK');throw error}finally{client.release()}
- const members=await db.query('SELECT u.id,u.username,u.public_key AS "publicKey" FROM topic_members tm JOIN users u ON u.id=tm.user_id WHERE tm.topic_id=$1 ORDER BY tm.joined_at',[req.params.id]);
- res.status(201).json({members:members.rows,added:found.rows.map(x=>x.username)});
+ res.json({members:q.rows,createdBy:membership.rows[0].creator});
 }));
 app.get('/api/topics/:id/messages', auth, asyncRoute(async(req,res)=>{
  const membership=await db.query('SELECT 1 FROM topic_members WHERE topic_id=$1 AND user_id=$2',[req.params.id,req.user.id]);
@@ -690,14 +739,8 @@ app.get('/api/topics/:id/messages', auth, asyncRoute(async(req,res)=>{
 }));
 app.post('/api/topics/:id/messages', auth, asyncRoute(async(req,res)=>{
  const data=z.object({ciphertexts:z.record(z.string(), z.string().min(20).max(13000000))}).parse(req.body);
- const members=await db.query('SELECT user_id FROM topic_members WHERE topic_id=$1',[req.params.id]);
- if(!members.rowCount)return res.status(404).json({error:'Konu bulunamadı.'});
- if(!members.rows.some(x=>x.user_id===req.user.id))return res.status(403).json({error:'Bu konunun katılımcısı değilsiniz.'});
- const allowed=new Set(members.rows.map(x=>x.user_id));
- if(Object.keys(data.ciphertexts).length!==allowed.size||Object.keys(data.ciphertexts).some(x=>!allowed.has(x)))return res.status(400).json({error:'Her katılımcı için ayrı şifreli mesaj gerekli.'});
- const id=randomUUID();
- const saved=await db.query('INSERT INTO topic_messages(id,topic_id,sender_id,ciphertexts) VALUES($1,$2,$3,$4::jsonb) RETURNING created_at',[id,req.params.id,req.user.id,JSON.stringify(data.ciphertexts)]);
- res.status(201).json({id,createdAt:saved.rows[0].created_at});
+ const saved=await saveRoomCiphertexts('topics',uuidSchema.parse(req.params.id),req.user.id,data.ciphertexts);
+ res.status(201).json(saved);
 }));
 
 app.get('/api/statuses', auth, asyncRoute(async (req, res) => {

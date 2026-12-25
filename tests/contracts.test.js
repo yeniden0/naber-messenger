@@ -106,3 +106,18 @@ test('web and iOS request the same authenticated download relay without exposing
   assert.ok(mobile.includes("metadata.downloadPath === expectedPath"));
   assert.ok(mobile.includes("Authorization: 'Bearer ' + sessionToken"));
 });
+
+test('group and topic owner changes share a transactional lock with message recipient validation', () => {
+  assert.match(server, /SELECT created_by FROM \$\{tables\.room\} WHERE id=\$1 FOR UPDATE/);
+  assert.match(server, /requireRoomOwner\(req\.user\.id,creator\)/);
+  assert.match(server, /current\.rowCount\+added\.length>100/);
+  assert.match(server, /userId===creator/);
+  assert.match(server, /saveRoomCiphertexts\('groups'/);
+  assert.match(server, /saveRoomCiphertexts\('topics'/);
+  const mobile = readFileSync(new URL('../mobile/app/index.tsx', import.meta.url), 'utf8');
+  assert.ok(mobile.includes('activeRoom.createdBy===me?.username'));
+  assert.ok(mobile.includes("style:'destructive'"));
+  assert.ok(mobile.includes('addRoomMembers'));
+  assert.ok(mobile.includes('removeRoomMember'));
+  assert.ok(mobile.includes('deleteRoom'));
+});

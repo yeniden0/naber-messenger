@@ -1,0 +1,19 @@
+# Isolated development smoke test
+
+This optional test starts a **new, disposable local PostgreSQL database** and a
+local HTTPS fake object store. It does not contact Railway, Neon, Expo, Apple,
+or the public Naber service. It exercises all four encrypted attachment types,
+byte-for-byte decryption, recipient/outsider permissions, and group/topic
+owner-only member changes, stale membership rejection and room deletion.
+Synthetic bytes test transport and encryption, not image/video/audio decoding.
+The fake store does not validate real S3 signatures or deployed CORS.
+
+Run from a disposable checkout with Node 20+, OpenSSL and free localhost TCP
+ports 55439–55441:
+
+```
+npm install --no-save --no-package-lock embedded-postgres@19.0.0-beta.20 libsodium-wrappers@0.7.15
+node qa/isolated-smoke.mjs
+```
+
+Do not run against production data; the script uses only its own local database.

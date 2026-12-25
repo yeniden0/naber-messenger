@@ -23,7 +23,7 @@ const APP_LINK_BASE = (process.env.EXPO_PUBLIC_APP_LINK_BASE || API).replace(/\/
 type User = { id: string; username: string; publicKey: string };
 type ChatMessage = { id: string; text: string; mine: boolean; createdAt?: string };
 
-type Room = { id: string; name?: string; title?: string; memberCount: number; createdAt?: string };
+type Room = { id: string; name?: string; title?: string; memberCount: number; createdAt?: string; createdBy?: string };
 type RoomMember = { id: string; username: string; publicKey: string };
 type RoomMode = 'direct' | 'groups' | 'topics';
 type MediaKind = 'image' | 'video' | 'audio' | 'document';
@@ -130,6 +130,7 @@ export default function Home() {
   const [roomDraft, setRoomDraft] = useState('');
   const roomDrafts = useRef<Record<string, string>>({});
   const [roomBusy, setRoomBusy] = useState(false);
+  const [roomSettings, setRoomSettings] = useState(false);
 
   const wsRef = useRef<WebSocket|null>(null);
   const { call, start: startCall, accept: acceptCall, handle: handleCallSignal, finish: endCall, toggle: toggleCallTrack } = useNativeCalls(wsRef);
@@ -686,7 +687,8 @@ export default function Home() {
       }
       Keyboard.dismiss();
       roomRef.current = { mode, id: room.id };
-      setActiveRoom(room);
+      setActiveRoom({ ...room, createdBy: membersResult.createdBy || room.createdBy });
+      setRoomSettings(false);
       setRoomMembers(memberList);
       setRoomMessages(decoded);
       for (const item of decoded) void loadNativeMedia(item);
@@ -713,7 +715,7 @@ export default function Home() {
       setRoomName('');
       setMemberNames('');
       await refreshRooms();
-      const created: Room = { id: result.id, name: result.name, title: result.title, memberCount: result.members?.length || 1 };
+      const created: Room = { id: result.id, name: result.name, title: result.title, memberCount: result.members?.length || 1, createdBy: meRef.current?.username };
       await openRoom(mode, created);
     } catch (error: any) {
       Alert.alert('Oluşturulamadı', error.message || 'İşlem başarısız.');
@@ -729,8 +731,12 @@ export default function Home() {
     if (!room || !current || !text || !roomMembers.length) return;
     try {
       if (!privateRef.current) throw new Error('Özel anahtar bulunamadı.');
+      const latest = await api(`/api/${room.mode}/${room.id}/members`, undefined, 'GET');
+      if (roomRef.current !== room) return;
+      const recipients: RoomMember[] = latest.members || [];
+      setRoomMembers(recipients);
       const ciphertexts: Record<string,string> = {};
-      for (const member of roomMembers) {
+      for (const member of recipients) {
         ciphertexts[member.id] = b64(sodium.crypto_box_seal(sodium.from_string(text), unb64(member.publicKey)));
       }
       const result = await api(`/api/${room.mode}/${room.id}/messages`, { ciphertexts });
@@ -746,25 +752,65 @@ export default function Home() {
     }
   };
 
-  const addTopicMembers = async () => {
+  const addRoomMembers = async () => {
     const room = roomRef.current;
-    if (!room || room.mode !== 'topics') { Alert.alert('Naber', 'Katılımcı eklemek için bir konu sohbeti açın.'); return; }
+    if (!room || roomBusy) return;
     const names = [...new Set(memberNames.split(/[ ,;]+/).map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
     if (!names.length) { Alert.alert('Naber', 'Eklenecek kullanıcı adını yazın.'); return; }
+    setRoomBusy(true);
     try {
-      const result = await api(`/api/topics/${room.id}/members`, { members: names });
+      const result = await api(`/api/${room.mode}/${room.id}/members`, { members: names });
+      if (roomRef.current !== room) return;
       setRoomMembers(result.members || []);
       setMemberNames('');
-      Alert.alert('Naber', 'Katılımcılar eklendi. Yeni katılımcılar bundan sonraki mesajları alır.');
-    } catch (error: any) { Alert.alert('Katılımcı eklenemedi', error.message || 'İşlem başarısız.'); }
+      await refreshRooms();
+    } catch (error: any) { Alert.alert('Kişi eklenemedi', error.message || 'İşlem başarısız.'); }
+    finally { setRoomBusy(false); }
+  };
+
+  const removeRoomMember = (member: RoomMember) => {
+    const room = roomRef.current;
+    if (!room || roomBusy || member.username === meRef.current?.username) return;
+    Alert.alert('Kişiyi çıkar', '@'+member.username+' bundan sonraki mesajları almayacak.', [
+      {text:'Vazgeç',style:'cancel'},
+      {text:'Çıkar',style:'destructive',onPress:async()=>{
+        if(roomRef.current!==room)return;
+        setRoomBusy(true);
+        try{
+          const result=await api(`/api/${room.mode}/${room.id}/members/${member.id}`,undefined,'DELETE');
+          if(roomRef.current===room)setRoomMembers(result.members||[]);
+          await refreshRooms();
+        }catch(error:any){Alert.alert('Kişi çıkarılamadı',error.message||'İşlem başarısız.');}
+        finally{setRoomBusy(false);}
+      }}
+    ]);
+  };
+
+  const deleteRoom = () => {
+    const room=roomRef.current;
+    if(!room||roomBusy)return;
+    const label=room.mode==='groups'?'Grup':'Konu';
+    Alert.alert(label+' silinsin mi?', 'Sohbet tüm üyeler için kapanacak. Bu işlem geri alınamaz.', [
+      {text:'Vazgeç',style:'cancel'},
+      {text:'Sil',style:'destructive',onPress:async()=>{
+        if(roomRef.current!==room)return;
+        setRoomBusy(true);
+        try{
+          await api(`/api/${room.mode}/${room.id}`,undefined,'DELETE');
+          if(roomRef.current===room){delete roomDrafts.current[room.id];closeConversation();}
+          await refreshRooms();
+        }catch(error:any){Alert.alert(label+' silinemedi',error.message||'İşlem başarısız.');}
+        finally{setRoomBusy(false);}
+      }}
+    ]);
   };
 
   const syncActiveRoom = useCallback(async () => {
     const room = roomRef.current;
     const current = meRef.current;
-    if (!room || !current || room.mode !== 'topics') return;
+    if (!room || !current) return;
     try {
-      const result = await api(`/api/topics/${room.id}/messages`, undefined, 'GET');
+      const [result, membership] = await Promise.all([api(`/api/${room.mode}/${room.id}/messages`, undefined, 'GET'),api(`/api/${room.mode}/${room.id}/members`,undefined,'GET')]);
       const decoded: ChatMessage[] = [];
       for (const row of result.messages || []) {
         try {
@@ -773,13 +819,14 @@ export default function Home() {
         } catch {}
       }
       if (roomRef.current !== room || meRef.current !== current) return;
+      setRoomMembers(membership.members || []);
       setRoomMessages(decoded);
       for (const item of decoded) void loadNativeMedia(item);
-    } catch {}
-  }, [api, loadNativeMedia]);
+    } catch(error:any) { if(error.status===404&&roomRef.current===room){roomRef.current=null;setActiveRoom(null);setRoomMessages([]);setRoomMembers([]);setRoomSettings(false);void refreshRooms();} }
+  }, [api, loadNativeMedia, refreshRooms]);
 
   useEffect(() => {
-    if (!activeRoom || roomRef.current?.mode !== 'topics') return;
+    if (!activeRoom) return;
     const timer = setInterval(() => { if (AppState.currentState === 'active') void syncActiveRoom(); }, 7000);
     return () => clearInterval(timer);
   }, [activeRoom, syncActiveRoom]);
@@ -1050,6 +1097,7 @@ export default function Home() {
     setActiveRoom(null);
     setMessages([]);
     setRoomMessages([]);
+    setRoomSettings(false);
     setMemberNames('');
   }, []);
 
@@ -1237,11 +1285,20 @@ export default function Home() {
             <Text style={s.heading}>{activeRoom.name || activeRoom.title || 'Sohbet'}</Text>
             <Text style={s.small}>{roomMembers.length} kişi</Text>
           </View>
-          {roomMode === 'topics' ? (
-            <View style={s.searchRow}>
-              <TextInput style={[s.input,{flex:1}]} placeholder="Konuya kullanıcı adı ekle" value={memberNames} onChangeText={setMemberNames} autoCapitalize="none" />
-              <Pressable style={s.smallButton} onPress={() => void addTopicMembers()}><Text style={s.buttonText}>Ekle</Text></Pressable>
-            </View>
+          <Pressable accessibilityRole="button" onPress={()=>{Keyboard.dismiss();setRoomSettings(v=>!v);}} style={s.roomItem}>
+            <Text style={s.link}>{roomSettings?'Üye yönetimini kapat':'Üyeler ve sohbet yönetimi'}</Text>
+          </Pressable>
+          {roomSettings ? (
+            <ScrollView style={{maxHeight:210}} keyboardShouldPersistTaps="always">
+              {roomMembers.map(member=><View key={member.id} style={[s.searchRow,{justifyContent:'space-between'}]}>
+                <Text style={s.body}>@{member.username}{member.username===activeRoom.createdBy?' · Kurucu':''}</Text>
+                {activeRoom.createdBy===me?.username&&member.username!==me?.username?<Pressable disabled={roomBusy} onPress={()=>removeRoomMember(member)}><Text style={{color:'#b42318',fontWeight:'700'}}>Çıkar</Text></Pressable>:null}
+              </View>)}
+              {activeRoom.createdBy===me?.username?<><View style={s.searchRow}>
+                <TextInput style={[s.input,{flex:1}]} placeholder="Kullanıcı adı ekle" value={memberNames} onChangeText={setMemberNames} autoCapitalize="none" />
+                <Pressable disabled={roomBusy} style={s.smallButton} onPress={() => void addRoomMembers()}><Text style={s.buttonText}>Ekle</Text></Pressable>
+              </View><Pressable disabled={roomBusy} style={s.roomItem} onPress={deleteRoom}><Text style={{color:'#b42318',fontWeight:'700'}}>{roomMode==='groups'?'Grubu sil':'Konuyu sil'}</Text></Pressable></>:null}
+            </ScrollView>
           ) : null}
           <ScrollView style={s.chat} keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag" contentContainerStyle={{paddingBottom:12}}>
             {roomMessages.map(item => {
