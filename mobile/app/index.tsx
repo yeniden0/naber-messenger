@@ -8,6 +8,9 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { DiscoverScreen } from '../lib/discover';
 import * as FileSystem from 'expo-file-system/legacy';
+import { File as NativeFile } from 'expo-file-system';
+import { fetch as expoFetch } from 'expo/fetch';
+import { PART_BYTES,DOCUMENT_MAX_BYTES,PART_FORMAT,AUTH_BYTES,partCount,partLength,partNonce,checkManifest } from '../lib/media-parts.mjs';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { Image as ImageCompressor, Video as VideoCompressor } from 'react-native-compressor';
 import * as SecureStore from 'expo-secure-store';
@@ -48,7 +51,7 @@ function NativeAudio({ uri }: { uri: string }) {
   );
 }
 
-function MediaMessage({ item, uri }: { item: ChatMessage; uri?: string }) {
+function MediaMessage({ item, uri, onDownload, downloading, downloadProgress, onCancel }: { item: ChatMessage; uri?: string; onDownload?:()=>void; downloading?:boolean; downloadProgress?:number; onCancel?:()=>void }) {
   let payload;
   try { payload = JSON.parse(item.text); } catch {}
   const locationMatch = item.text.match(/^📍 Konumum: (https:\/\/maps\.google\.com\/\?q=(-?[0-9]+(?:\.[0-9]+)?),(-?[0-9]+(?:\.[0-9]+)?))$/);
@@ -58,6 +61,10 @@ function MediaMessage({ item, uri }: { item: ChatMessage; uri?: string }) {
     </Pressable>
   );
   if (!payload?.mediaId) return <Text style={s.messageText}>{item.text}</Text>;
+  if (!uri && payload.format===PART_FORMAT) return <Pressable accessibilityRole="button" onPress={downloading?onCancel:onDownload}>
+    <Text style={s.messageText}>{typeof payload.name==='string'?payload.name:'Büyük dosya'}</Text>
+    <Text style={s.link}>{downloading?'%'+(downloadProgress||0)+' · İptal et':'İndir · '+(Number(payload.size)/1024/1024).toFixed(1)+' MB'}</Text>
+  </Pressable>;
   if (!uri) return <Text style={s.messageText}>Dosya indiriliyor…</Text>;
   if (payload.type === 'image') return <Image source={{uri}} style={{width:250,height:220,borderRadius:12}} resizeMode="contain" />;
   if (payload.type === 'video') return <NativeVideo uri={uri} />;
@@ -119,6 +126,12 @@ export default function Home() {
   const directDrafts = useRef<Record<string, string>>({});
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [mediaUris, setMediaUris] = useState<Record<string, string>>({});
+  const mediaDownloads=useRef(new Set<string>());
+  const cancelledDownloads=useRef(new Set<string>());
+  const [downloadProgress,setDownloadProgress]=useState<Record<string,number>>({});
+  const [downloadingIds,setDownloadingIds]=useState<Record<string,boolean>>({});
+  const [mediaProgress,setMediaProgress]=useState<number|null>(null);
+  const mediaCancelled=useRef(false);
   const [mediaBusy, setMediaBusy] = useState(false);
   const [recordingVoice, setRecordingVoice] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
@@ -199,16 +212,56 @@ export default function Home() {
     return data;
   }, []);
 
-  const loadNativeMedia = useCallback(async (item: ChatMessage) => {
+  const loadNativeMedia = useCallback(async (item: ChatMessage, manual=false) => {
     const sessionToken = tokenRef.current;
     const owner = meRef.current?.id;
     if (!sessionToken || !owner) return;
     let encryptedPath: string | undefined;
+    let partialPath:string|undefined;
+    let downloading=false;
+    const downloadKey=owner+':'+item.id;
     try {
       const payload = JSON.parse(item.text);
-      if (!['image','video','audio','document'].includes(payload?.type) || !payload.mediaId || !payload.key || !payload.nonce || mediaUris[item.id]) return;
+      if (!['image','video','audio','document'].includes(payload?.type) || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(payload.mediaId||'') || !payload.key || !payload.nonce || mediaUris[item.id] || mediaDownloads.current.has(downloadKey)) return;
+      if(payload.format===PART_FORMAT&&!manual)return;
+      if(payload.format===PART_FORMAT&&mediaDownloads.current.size>0){Alert.alert('Naber','Önce açık indirme işleminin bitmesini bekleyin.');return;}
+      mediaDownloads.current.add(downloadKey);cancelledDownloads.current.delete(downloadKey);downloading=true;setDownloadProgress(previous=>({...previous,[item.id]:0}));setDownloadingIds(previous=>({...previous,[item.id]:true}));
       const metadata = await api('/api/media/' + encodeURIComponent(payload.mediaId), undefined, 'GET', sessionToken);
       if (tokenRef.current !== sessionToken) return;
+      if(payload.format===PART_FORMAT){
+        checkManifest(payload,metadata);
+        const key=unb64(payload.key),prefix=unb64(payload.nonce);
+        if(key.length!==sodium.crypto_secretbox_KEYBYTES||prefix.length!==16)throw Error('Dosya anahtarı geçersiz.');
+        if(await FileSystem.getFreeDiskStorageAsync()<payload.size+PART_BYTES*2)throw Error('Dosyayı indirmek için yeterli boş alan yok.');
+        const ext=typeof payload.name==='string'?payload.name.match(/\.[a-z0-9]{1,10}$/i)?.[0]:undefined;
+        partialPath=(FileSystem.cacheDirectory||'')+'naber-'+owner+'-'+payload.mediaId+'-partial'+(ext||'.bin');
+        const destination=new NativeFile(partialPath);destination.create({overwrite:true});
+        const handle=destination.open();
+        try{
+          for(let index=0;index<payload.partCount;index++){
+            if(tokenRef.current!==sessionToken||cancelledDownloads.current.has(downloadKey))throw Error('İndirme iptal edildi.');
+            const expected=partLength(payload.size,index);
+            const response=await expoFetch(API+'/api/media/'+encodeURIComponent(payload.mediaId)+'/parts/'+index,{headers:{Authorization:'Bearer '+sessionToken}});
+            if(!response.ok||Number(response.headers.get('content-length'))!==expected+AUTH_BYTES)throw Error('Dosya parçası eksik.');
+            const encrypted=new Uint8Array(await response.arrayBuffer());
+            if(encrypted.length!==expected+AUTH_BYTES)throw Error('Dosya parçası eksik.');
+            const clear=sodium.crypto_secretbox_open_easy(encrypted,partNonce(prefix,index),key);
+            if(!clear||clear.length!==expected)throw Error('Dosya parçası doğrulanamadı.');
+            if(tokenRef.current!==sessionToken||cancelledDownloads.current.has(downloadKey))throw Error('İndirme iptal edildi.');
+            handle.writeBytes(clear);
+            setDownloadProgress(previous=>({...previous,[item.id]:Math.round((index+1)*100/payload.partCount)}));
+          }
+        }finally{handle.close();}
+        if(destination.size!==payload.size)throw Error('Dosya bütünlüğü doğrulanamadı.');
+        if(tokenRef.current!==sessionToken)throw Error('Oturum değişti.');
+        // The file becomes visible to the user only after every chunk is authenticated.
+        const path=(FileSystem.cacheDirectory||'')+'naber-'+owner+'-'+payload.mediaId+(ext||'.bin');
+        await FileSystem.deleteAsync(path,{idempotent:true});
+        await FileSystem.moveAsync({from:partialPath,to:path});partialPath=undefined;
+        if(tokenRef.current===sessionToken)setMediaUris(previous=>({...previous,[item.id]:path}));
+        else await FileSystem.deleteAsync(path,{idempotent:true});
+        return;
+      }
       encryptedPath = (FileSystem.cacheDirectory || '') + 'naber-' + owner + '-' + payload.mediaId + '.enc';
       const expectedPath = '/api/media/' + encodeURIComponent(payload.mediaId) + '/content';
       const useRelay = metadata.downloadPath === expectedPath;
@@ -231,8 +284,11 @@ export default function Home() {
       else await FileSystem.deleteAsync(localPath, { idempotent: true });
     } catch (error: any) {
       console.warn('Naber media download:', error?.message || error);
+      if(manual&&tokenRef.current===sessionToken)Alert.alert('Dosya indirilemedi',error?.message||'İndirme başarısız.');
     } finally {
       if (encryptedPath) await FileSystem.deleteAsync(encryptedPath, { idempotent: true }).catch(() => {});
+      if(partialPath)await FileSystem.deleteAsync(partialPath,{idempotent:true}).catch(()=>{});
+      if(downloading){mediaDownloads.current.delete(downloadKey);cancelledDownloads.current.delete(downloadKey);if(tokenRef.current===sessionToken)setDownloadingIds(previous=>({...previous,[item.id]:false}));}
     }
   }, [api, mediaUris]);
 
@@ -249,6 +305,9 @@ export default function Home() {
     let encryptedPath: string | undefined;
     let mediaId: string | undefined;
     let completed = false;
+    let messageRequested=false;
+    let copiedDocumentUri:string|undefined;
+    mediaCancelled.current=false;setMediaProgress(null);
     const mediaApi = (path: string, body?: unknown, method = 'POST') => api(path, body, method, sessionToken);
     try {
       await sodium.ready;
@@ -258,6 +317,7 @@ export default function Home() {
         if (result.canceled) return;
         const asset = result.assets[0];
         selected = { uri: asset.uri, name: asset.name, mime: 'application/octet-stream' };
+        if(asset.uri.startsWith(FileSystem.cacheDirectory||'__never__'))copiedDocumentUri=asset.uri;
       } else if (kind === 'image' || kind === 'video') {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!permission.granted) throw new Error('Fotoğraf ve video erişim izni verilmedi.');
@@ -284,21 +344,49 @@ export default function Home() {
       const { uri: uploadUri, name: fileName, mime: mimeType, duration } = selected;
       const fileInfo = await FileSystem.getInfoAsync(uploadUri);
       const size = fileInfo.exists ? fileInfo.size : 0;
-      const maxMB = kind === 'video' || kind === 'document' ? 100 : 25;
-      if (!size || size > maxMB * 1024 * 1024) throw new Error(`Dosya boş veya ${maxMB} MB sınırını aşıyor.`);
+      const maxMB = kind === 'document' ? 2048 : kind === 'video' ? 100 : 25;
+      const maxBytes=kind==='document'?DOCUMENT_MAX_BYTES:maxMB*1024*1024;
+      if (!size || size > maxBytes) throw new Error(`Dosya boş veya ${maxMB} MB sınırını aşıyor.`);
+      const chunked=kind==='document'&&size>100*1024*1024;
       const initialized = await mediaApi('/api/media/init', {
         ...(active ? (active.mode === 'groups' ? { groupId: active.id } : { topicId: active.id }) : { to: currentPeer!.username }),
         fileName,
         mimeType,
         mediaType: kind,
         sizeBytes: size,
+        ...(chunked?{format:PART_FORMAT}:{}),
         ...(duration ? { durationSeconds: duration } : {})
       });
       mediaId = initialized.id;
+      const key = sodium.randombytes_buf(sodium.crypto_secretbox_KEYBYTES);
+      const nonce = sodium.randombytes_buf(chunked?16:sodium.crypto_secretbox_NONCEBYTES);
+      if(chunked){
+        setMediaProgress(0);
+        if(initialized.format!==PART_FORMAT||initialized.partBytes!==PART_BYTES||initialized.partCount!==partCount(size))throw Error('Sunucu büyük dosya aktarımını desteklemiyor.');
+        const input=new NativeFile(uploadUri).open();
+        encryptedPath=(FileSystem.cacheDirectory||'')+'naber-upload-'+initialized.id+'.part';
+        const temporary=new NativeFile(encryptedPath);
+        try{
+          for(let index=0;index<initialized.partCount;index++){
+            if(tokenRef.current!==sessionToken||mediaCancelled.current)throw Error('Aktarım iptal edildi.');
+            const expected=partLength(size,index),clear=input.readBytes(expected);
+            if(clear.length!==expected)throw Error('Dosya okunamadı veya değişti.');
+            const encrypted=sodium.crypto_secretbox_easy(clear,partNonce(nonce,index),key);
+            temporary.create({overwrite:true});temporary.write(encrypted);
+            let uploaded=false;
+            for(let attempt=0;attempt<2&&!uploaded;attempt++){
+              try{
+                const response=await FileSystem.uploadAsync(API+'/api/media/'+initialized.id+'/parts/'+index,encryptedPath,{httpMethod:'PUT',uploadType:FileSystem.FileSystemUploadType.BINARY_CONTENT,headers:{Authorization:'Bearer '+sessionToken,'Content-Type':'application/octet-stream'}});
+                if(response.status<200||response.status>=300){const error=Object.assign(new Error('Parça yüklenemedi ('+response.status+').'),{status:response.status});throw error;}
+                uploaded=true;
+              }catch(error:any){if(attempt===1||(error.status&&error.status<500)||tokenRef.current!==sessionToken||mediaCancelled.current)throw error;}
+            }
+            setMediaProgress(Math.round((index+1)*100/initialized.partCount));
+          }
+        }finally{input.close();}
+      }else{
       const sourceBase64 = await FileSystem.readAsStringAsync(uploadUri, { encoding: FileSystem.EncodingType.Base64 });
       const sourceBytes = sodium.from_base64(sourceBase64, sodium.base64_variants.ORIGINAL);
-      const key = sodium.randombytes_buf(sodium.crypto_secretbox_KEYBYTES);
-      const nonce = sodium.randombytes_buf(sodium.crypto_secretbox_NONCEBYTES);
       const encrypted = sodium.crypto_secretbox_easy(sourceBytes, nonce, key);
       encryptedPath = (FileSystem.cacheDirectory || '') + 'naber-upload-' + initialized.id + '.bin';
       await FileSystem.writeAsStringAsync(encryptedPath, sodium.to_base64(encrypted, sodium.base64_variants.ORIGINAL), { encoding: FileSystem.EncodingType.Base64 });
@@ -312,20 +400,29 @@ export default function Home() {
         try { detail = JSON.parse(upload.body)?.error; } catch {}
         throw new Error(detail || 'Şifreli medya yüklenemedi (' + upload.status + ').');
       }
-      if (tokenRef.current !== sessionToken) return;
+      }
+      if (tokenRef.current !== sessionToken || mediaCancelled.current) return;
       await mediaApi('/api/media/' + initialized.id + '/complete', {});
       completed = true;
+      if(tokenRef.current!==sessionToken||mediaCancelled.current)return;
       const envelope = JSON.stringify({
         type: kind, mediaId: initialized.id, name: fileName,
-        mime: mimeType, size, key: b64(key), nonce: b64(nonce), duration
+        mime: mimeType, size, key: b64(key), nonce: b64(nonce), duration,
+        ...(chunked?{format:PART_FORMAT,partBytes:PART_BYTES,partCount:partCount(size)}:{})
       });
       const plain = sodium.from_string(envelope);
       let item: ChatMessage;
       if (active) {
         const membersResult = await mediaApi(`/api/${active.mode}/${active.id}/members`, undefined, 'GET');
         const recipients: RoomMember[] = membersResult.members || [];
+        if(chunked){
+          const expected=new Set<string>(initialized.recipientIds||[]);
+          const currentRecipients=recipients.filter(member=>member.id!==current.id);
+          if(currentRecipients.length!==expected.size||currentRecipients.some(member=>!expected.has(member.id)))throw Error('Sohbet üyeleri değişti; dosyayı yeniden gönderin.');
+        }
         const ciphertexts: Record<string,string> = {};
         for (const member of recipients) ciphertexts[member.id] = b64(sodium.crypto_box_seal(plain, unb64(member.publicKey)));
+        messageRequested=true;
         const sent = await mediaApi(`/api/${active.mode}/${active.id}/messages`, { ciphertexts });
         item = { id: sent.id, text: envelope, mine: true, createdAt: sent.createdAt };
         if (roomRef.current === active) {
@@ -333,6 +430,7 @@ export default function Home() {
           setRoomMessages(previous => [...previous, item].slice(-300));
         }
       } else {
+        messageRequested=true;
         const sent = await mediaApi('/api/messages', {
           to: currentPeer!.username,
           ciphertext: b64(sodium.crypto_box_seal(plain, unb64(currentPeer!.publicKey))),
@@ -344,9 +442,12 @@ export default function Home() {
       if (tokenRef.current === sessionToken) await loadNativeMedia(item);
     } catch (error: any) {
       Alert.alert('Medya gönderilemedi', error?.message || 'Bilinmeyen hata.');
+      if(error?.status===409&&!mediaId&&kind==='document')void managePendingUploads();
     } finally {
       if (encryptedPath) await FileSystem.deleteAsync(encryptedPath, { idempotent: true }).catch(() => {});
-      if (mediaId && !completed) await mediaApi('/api/media/' + mediaId, undefined, 'DELETE').catch(() => {});
+      if (mediaId && (!completed||!messageRequested)) await mediaApi('/api/media/' + mediaId, undefined, 'DELETE').catch(() => {});
+      if(copiedDocumentUri)await FileSystem.deleteAsync(copiedDocumentUri,{idempotent:true}).catch(()=>{});
+      setMediaProgress(null);
       mediaInFlight.current = false;
       setMediaBusy(false);
     }
@@ -430,6 +531,24 @@ export default function Home() {
     ]);
   };
 
+  const managePendingUploads=async()=>{
+    const session=tokenRef.current;
+    try{
+      const result=await api('/api/media/pending-uploads',undefined,'GET',session);
+      if(tokenRef.current!==session)return;
+      const rows:Array<{id:string;fileName:string;sizeBytes:number}>=result.uploads||[];
+      if(!rows.length)return;
+      Alert.alert('Bekleyen büyük dosyalar', rows.map(row=>row.fileName+' · '+(Number(row.sizeBytes)/1024/1024).toFixed(1)+' MB').join('\n')+'\nYalnızca tamamlanmamış yüklemeler iptal edilecek. Gönderilmiş mesajlar silinmeyecek.',[
+        {text:'Vazgeç',style:'cancel'},
+        {text:'Bekleyenleri iptal et',style:'destructive',onPress:async()=>{
+          if(tokenRef.current!==session)return;
+          try{for(const row of rows)await api('/api/media/'+row.id+'?pendingOnly=1',undefined,'DELETE',session);Alert.alert('Naber','Bekleyen yüklemeler iptal edildi.');}
+          catch(error:any){Alert.alert('İptal edilemedi',error.message);}
+        }}
+      ]);
+    }catch(error:any){Alert.alert('Bekleyen yüklemeler açılamadı',error.message);}
+  };
+
   const chooseMediaQuality=(kind:'image'|'video'|'document')=>{
     const target=captureMediaTarget();
     if(kind==='document'){void sendMedia(kind,undefined,target);return;}
@@ -456,6 +575,7 @@ export default function Home() {
       <Pressable accessibilityRole="button" style={s.mediaButton} disabled={locationBusy || mediaBusy || recordingVoice || voiceBusy} onPress={sendLocation}>
         <Text style={s.mediaButtonText}>{locationBusy?'Konum alınıyor…':'Konum'}</Text>
       </Pressable>
+      {mediaProgress!==null&&<Pressable accessibilityRole="button" style={s.mediaButton} onPress={()=>{mediaCancelled.current=true;}}><Text style={s.mediaButtonText}>%{mediaProgress} · İptal</Text></Pressable>}
       {recordingVoice && <Pressable accessibilityRole="button" style={({pressed}) => [s.mediaButton, pressed && s.pressed]} onPress={() => void voiceAction.current?.(false)}>
         <Text style={s.mediaButtonText}>İptal</Text>
       </Pressable>}
@@ -1138,6 +1258,8 @@ export default function Home() {
     setPeer(null);
     setMessages([]);
     setMediaUris({});
+    setDownloadingIds({});
+    setDownloadProgress({});
     setActiveRoom(null);
     roomRef.current = null;
     setRoomMode('direct');
@@ -1369,7 +1491,7 @@ export default function Home() {
           <ScrollView style={s.chat} keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag" contentContainerStyle={{paddingBottom:12}}>
             {roomMessages.map(item => {
               return <View key={item.id} style={[s.bubble,item.mine?s.mine:s.theirs]}>
-                <MediaMessage item={item} uri={mediaUris[item.id]} />
+                <MediaMessage item={item} uri={mediaUris[item.id]} downloading={downloadingIds[item.id]} downloadProgress={downloadProgress[item.id]} onDownload={()=>void loadNativeMedia(item,true)} onCancel={()=>{const owner=meRef.current?.id;if(owner)cancelledDownloads.current.add(owner+':'+item.id)}} />
               </View>;
             })}
           </ScrollView>
@@ -1418,7 +1540,7 @@ export default function Home() {
           >
             {messages.map(item => {
               return <View key={item.id} style={[s.bubble, item.mine ? s.mine : s.theirs]}>
-                <MediaMessage item={item} uri={mediaUris[item.id]} />
+                <MediaMessage item={item} uri={mediaUris[item.id]} downloading={downloadingIds[item.id]} downloadProgress={downloadProgress[item.id]} onDownload={()=>void loadNativeMedia(item,true)} onCancel={()=>{const owner=meRef.current?.id;if(owner)cancelledDownloads.current.add(owner+':'+item.id)}} />
               </View>;
             })}
           </ScrollView>

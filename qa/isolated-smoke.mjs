@@ -10,6 +10,7 @@ const certDir=mkdtempSync('/tmp/naber-qa-certs-');
 execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-keyout',certDir+'/key.pem','-out',certDir+'/cert.pem','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1'],{stdio:'ignore'});
 import {randomBytes} from 'node:crypto';
 import {once} from 'node:events';
+import {PART_BYTES,DOCUMENT_MAX_BYTES,PART_FORMAT,AUTH_BYTES,partCount,partLength,partNonce,checkManifest} from '../mobile/lib/media-parts.mjs';
 const pg=new EmbeddedPostgres({databaseDir:mkdtempSync('/tmp/naber-qa-db-'),user:'postgres',password:'qa-local-only',port:55439,persistent:false,autoRehydrateSymlinks:true,postgresFlags:['-h','127.0.0.1','-c','unix_socket_directories='],onLog:console.log,onError:console.error});
 const blobs=new Map();
 const storage=https.createServer({key:readFileSync(certDir+'/key.pem'),cert:readFileSync(certDir+'/cert.pem')},async(req,res)=>{
@@ -29,8 +30,10 @@ const storage=https.createServer({key:readFileSync(certDir+'/key.pem'),cert:read
 });
 let child;
 const root='http://127.0.0.1:55440';
+const testIPs=new Map();
 const req=async(path,token,body,method=body===undefined?'GET':'POST',status=200)=>{
- const response=await fetch(root+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body!==undefined?{'Content-Type':Buffer.isBuffer(body)?'application/octet-stream':'application/json'}:{})},body:body===undefined?undefined:Buffer.isBuffer(body)?body:JSON.stringify(body)});
+ if(token&&!testIPs.has(token))testIPs.set(token,'192.0.2.'+(testIPs.size+1));
+ const response=await fetch(root+path,{method,headers:{...(token?{Authorization:'Bearer '+token,'X-Forwarded-For':testIPs.get(token)}:{}),...(body!==undefined?{'Content-Type':Buffer.isBuffer(body)?'application/octet-stream':'application/json'}:{})},body:body===undefined?undefined:Buffer.isBuffer(body)?body:JSON.stringify(body)});
  const data=response.headers.get('content-type')?.includes('json')?await response.json():Buffer.from(await response.arrayBuffer());
  assert.equal(response.status,status,path+' '+JSON.stringify(Buffer.isBuffer(data)?{size:data.length}:data));
  return data;
@@ -73,6 +76,54 @@ try{
   await req('/api'+init.uploadPath,a.token,encrypted,'PUT',404);
   console.log('PASS encrypted '+kind+' upload, download, byte integrity, denied outsider');
  }
+ // Exercise a multi-part attachment through real local HTTP and a disposable object store.
+ const baseInit={to:b.user.username,fileName:'qa-original.bin',mimeType:'application/octet-stream',mediaType:'document',format:PART_FORMAT};
+ await req('/api/media/init',a.token,{...baseInit,sizeBytes:DOCUMENT_MAX_BYTES+1},'POST',413);
+ await req('/api/media/init',a.token,{...baseInit,mediaType:'image',mimeType:'image/jpeg',sizeBytes:4096},'POST',400);
+ const boundary=await req('/api/media/init',a.token,{...baseInit,sizeBytes:DOCUMENT_MAX_BYTES},'POST',201);
+ assert.equal(boundary.partCount,512);assert.equal(boundary.partBytes,PART_BYTES);
+ assert.equal((await req('/api/media/pending-uploads',a.token)).uploads.length,1);
+ await req('/api/media/'+boundary.id+'?pendingOnly=1',a.token,undefined,'DELETE');
+ const largeSize=PART_BYTES*2+37,largeInit=await req('/api/media/init',a.token,{...baseInit,sizeBytes:largeSize},'POST',201);
+ const largePath='/api/media/'+largeInit.id,largeKey=sodium.randombytes_buf(32),prefix=sodium.randombytes_buf(16);
+ const clearParts=Array.from({length:largeInit.partCount},(_,i)=>randomBytes(partLength(largeSize,i)));
+ const encParts=clearParts.map((bytes,i)=>Buffer.from(sodium.crypto_secretbox_easy(bytes,partNonce(prefix,i),largeKey)));
+ await req(largePath+'/parts/1',a.token,encParts[1],'PUT',409);
+ await req(largePath+'/parts/0',b.token,encParts[0],'PUT',404);
+ await req(largePath+'/parts/0',a.token,Buffer.alloc(10),'PUT',400);
+ await req(largePath+'/content',a.token,Buffer.alloc(10),'PUT',404);
+ await req(largePath+'/parts/0',a.token,encParts[0],'PUT');
+ await req(largePath+'/parts/0',a.token,encParts[0],'PUT');
+ const changed=Buffer.from(encParts[0]);changed[5]^=1;
+ await req(largePath+'/parts/0',a.token,changed,'PUT',409);
+ await req(largePath+'/complete',a.token,{},'POST',400);
+ await req(largePath+'/parts/0',b.token,undefined,'GET',404);
+ for(let i=1;i<encParts.length;i++)await req(largePath+'/parts/'+i,a.token,encParts[i],'PUT');
+ await req(largePath+'/complete',a.token,{});
+ await req(largePath+'?pendingOnly=1',a.token,undefined,'DELETE',409);
+ const largeMeta=await req(largePath,b.token);
+ checkManifest({format:PART_FORMAT,type:'document',size:largeSize,partBytes:PART_BYTES,partCount:3},largeMeta);
+ assert.equal(largeMeta.downloadUrl,undefined);
+ await req(largePath+'/parts/0',c.token,undefined,'GET',404);
+ await req(largePath+'/content',b.token,undefined,'GET',409);
+ const manifest={type:'document',mediaId:largeInit.id,name:'qa-original.bin',size:largeSize,format:PART_FORMAT,partCount:3,partBytes:PART_BYTES,key:sodium.to_base64(largeKey,sodium.base64_variants.URLSAFE_NO_PADDING),nonce:sodium.to_base64(prefix,sodium.base64_variants.URLSAFE_NO_PADDING)};
+ const manifestCipher=x=>sodium.to_base64(sodium.crypto_box_seal(sodium.from_string(JSON.stringify(manifest)),x.kp.publicKey),sodium.base64_variants.URLSAFE_NO_PADDING);
+ const attachmentMessage=await req('/api/messages',a.token,{to:b.user.username,ciphertext:manifestCipher(b),senderCiphertext:manifestCipher(a)},'POST',201);
+ const receiverPacket=(await req('/api/messages/pending',b.token)).messages.find(p=>p.id===attachmentMessage.id);
+ assert.ok(receiverPacket);
+ assert.deepEqual(JSON.parse(sodium.to_string(sodium.crypto_box_seal_open(sodium.from_base64(receiverPacket.ciphertext,sodium.base64_variants.URLSAFE_NO_PADDING),b.kp.publicKey,b.kp.privateKey))),manifest);
+ const downloadedParts=[];
+ for(let i=0;i<encParts.length;i++){
+  const ciphertext=await req(largePath+'/parts/'+i,b.token);
+  downloadedParts.push(Buffer.from(sodium.crypto_secretbox_open_easy(ciphertext,partNonce(prefix,i),largeKey)));
+ }
+ assert.deepEqual(Buffer.concat(downloadedParts),Buffer.concat(clearParts));
+ assert.throws(()=>sodium.crypto_secretbox_open_easy(changed,partNonce(prefix,0),largeKey));
+ assert.throws(()=>sodium.crypto_secretbox_open_easy(encParts[0],partNonce(prefix,1),largeKey));
+ await req(largePath+'/parts/0',a.token,encParts[0],'PUT',409);
+ await req(largePath,a.token,undefined,'DELETE');
+ assert.ok([...blobs.keys()].every(path=>!path.includes(largeInit.id)));
+ console.log('PASS multi-part encrypted document, retries, order, tamper rejection, permissions and 2 GiB manifest boundary (not a 2 GiB transfer)');
  // Public discovery must be opt-in and kept separate from private attachments.
  await req('/api/discover/posts',a.token,{caption:'private must not publish',mediaId:privateId,mediaType:'image'},'POST',400);
  const postBytes=randomBytes(4096);
@@ -96,9 +147,13 @@ try{
   const path='/api/'+mode+'/'+room.id;
   const membership=await req(path+'/members',a.token);assert.equal(membership.members.length,2);assert.equal(membership.createdBy,a.user.username);
   await req(path+'/members',b.token,{members:[c.user.username]},'POST',403);
+  const roomUpload=await req('/api/media/init',a.token,{...(mode==='groups'?{groupId:room.id}:{topicId:room.id}),fileName:'room-part.bin',mimeType:'application/octet-stream',mediaType:'document',format:PART_FORMAT,sizeBytes:9},'POST',201);
+  await req('/api/media/'+roomUpload.id+'/parts/0',a.token,Buffer.alloc(9+AUTH_BYTES),'PUT');
   const before={ [a.user.id]:'a'.repeat(30),[b.user.id]:'b'.repeat(30)};
   await req(path+'/messages',a.token,{ciphertexts:before},'POST',201);
   const added=await req(path+'/members',a.token,{members:[c.user.username]},'POST',201);assert.equal(added.members.length,3);
+  await req('/api/media/'+roomUpload.id+'/complete',a.token,{},'POST',409);
+  await req('/api/media/'+roomUpload.id+'?pendingOnly=1',a.token,undefined,'DELETE');
   assert.equal((await req(path+'/messages',c.token)).messages.length,0);
   await req(path+'/messages',a.token,{ciphertexts:before},'POST',409);
   await req(path+'/messages',a.token,{ciphertexts:{...before,[c.user.id]:'c'.repeat(30)}},'POST',201);

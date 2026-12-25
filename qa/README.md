@@ -5,7 +5,7 @@ local HTTPS fake object store. It does not contact Railway, Neon, Expo, Apple,
 or the public Naber service. It exercises all four encrypted attachment types,
 byte-for-byte decryption, recipient/outsider permissions, public Discover search/media and synthetic sealed location messages, and group/topic
 owner-only member changes, stale membership rejection and room deletion.
-Synthetic bytes test transport and encryption, not image/video/audio decoding.
+Synthetic bytes test transport and encryption, not image/video/audio decoding. The multipart scenario transfers about 8 MiB and verifies a 2 GiB size reservation without allocating or uploading a 2 GiB file. It does not certify real-device memory, OPFS or real S3 throughput.
 The fake store does not validate real S3 signatures or deployed CORS.
 
 Run from a disposable checkout with Node 20+, OpenSSL and free localhost TCP

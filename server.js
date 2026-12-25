@@ -9,6 +9,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { z } from 'zod';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { PART_BYTES, DOCUMENT_MAX_BYTES, PART_FORMAT, AUTH_BYTES, partCount, partLength } from './mobile/lib/media-parts.mjs';
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -71,8 +72,12 @@ app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store, no-ca
 app.use(helmet({ contentSecurityPolicy: false }));
 const allowedOrigins = (process.env.ALLOWED_ORIGIN || '').split(',').map(x => x.trim()).filter(Boolean);
 app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : false }));
+app.use('/api/media/:id/parts/:index',rateLimit({windowMs:60_000,limit:1800,standardHeaders:true,legacyHeaders:false}));
+app.use('/api/media/:id/parts/:index',(req,res,next)=>req.method==='PUT'&&!req.is('application/octet-stream')?res.status(415).json({error:'Parça ikili dosya olmalıdır.'}):next());
 app.use(express.json({ limit: '30mb' }));
-app.use('/api', rateLimit({ windowMs: 60_000, limit: 100, standardHeaders: true, legacyHeaders: false }));
+app.use('/api', rateLimit({ windowMs: 60_000, limit: 100, standardHeaders: true, legacyHeaders: false, skip:req=>/^\/media\/[0-9a-f-]{36}\/parts\/\d+$/i.test(req.path) }));
+const mediaPartLimiter=rateLimit({windowMs:60_000,limit:600,standardHeaders:true,legacyHeaders:false,keyGenerator:req=>req.user.id});
+app.get('/media-parts.mjs',(_req,res)=>res.type('text/javascript').sendFile('mobile/lib/media-parts.mjs',{root:process.cwd()}));
 // Keep authentication limits separate so a login attempt cannot consume
 // the registration or recovery allowance for the same browser/IP.
 const loginLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'Çok fazla giriş denemesi. Lütfen biraz bekleyip tekrar deneyin.' } });
@@ -141,6 +146,18 @@ async function init() {
     );
     ALTER TABLE media_attachments ALTER COLUMN recipient_id DROP NOT NULL;
     ALTER TABLE media_attachments ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT false;
+    ALTER TABLE media_attachments ADD COLUMN IF NOT EXISTS part_bytes INTEGER;
+    ALTER TABLE media_attachments ADD COLUMN IF NOT EXISTS part_count INTEGER;
+    ALTER TABLE media_attachments ADD COLUMN IF NOT EXISTS target_room_type TEXT;
+    ALTER TABLE media_attachments ADD COLUMN IF NOT EXISTS target_room_id UUID;
+    CREATE TABLE IF NOT EXISTS media_parts (
+      media_id UUID NOT NULL REFERENCES media_attachments(id) ON DELETE CASCADE,
+      part_index INTEGER NOT NULL CHECK (part_index BETWEEN 0 AND 511),
+      cipher_bytes INTEGER NOT NULL CHECK (cipher_bytes BETWEEN 17 AND 4194320),
+      cipher_hash TEXT NOT NULL,
+      PRIMARY KEY(media_id,part_index)
+    );
+
     DO $media_type_migration$
     BEGIN
       IF EXISTS (
@@ -380,10 +397,13 @@ app.post('/api/media/init', auth, asyncRoute(async (req, res) => {
     mimeType: z.string().min(3).max(120),
     mediaType: z.enum(['image','video','audio','document']),
     sizeBytes: z.number().int().positive(),
+    format: z.literal(PART_FORMAT).optional(),
     durationSeconds: z.number().finite().positive().optional()
   }).parse(req.body);
-  const maxMB = { image: 25, video: 100, audio: 25, document: 100 }[data.mediaType];
-  const maxBytes = maxMB === 100 ? 100 * 1024 * 1024 : 25 * 1024 * 1024;
+  const chunked=data.format===PART_FORMAT;
+  if(chunked&&(data.purpose!=='chat'||data.mediaType!=='document'))return res.status(400).json({error:'Parçalı aktarım yalnızca özel sohbet belgeleri içindir.'});
+  const maxMB = chunked ? 2048 : { image: 25, video: 100, audio: 25, document: 100 }[data.mediaType];
+  const maxBytes = chunked ? DOCUMENT_MAX_BYTES : maxMB === 100 ? 100 * 1024 * 1024 : 25 * 1024 * 1024;
   if (data.sizeBytes > maxBytes) {
     return res.status(413).json({ error: `Dosya en fazla ${maxMB} MB olabilir.` });
   }
@@ -421,9 +441,15 @@ app.post('/api/media/init', auth, asyncRoute(async (req, res) => {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    if(chunked){
+      // Serialize reservations per account; leave old single-object uploads compatible.
+      await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
+      const pending=await client.query('SELECT count(*)::int AS total FROM media_attachments WHERE sender_id=$1 AND part_count IS NOT NULL AND completed_at IS NULL',[req.user.id]);
+      if(pending.rows[0].total>=2)throw Object.assign(new Error('Önce bekleyen büyük dosya yüklemesini tamamlayın veya iptal edin.'),{status:409});
+    }
     await client.query(
-      'INSERT INTO media_attachments(id,sender_id,recipient_id,is_public,object_key,file_name,mime_type,media_type,size_bytes,duration_seconds) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-      [id,req.user.id,recipientId,data.purpose==='discover',objectKey,data.fileName,data.mimeType,data.mediaType,data.sizeBytes,data.durationSeconds || null]
+      'INSERT INTO media_attachments(id,sender_id,recipient_id,is_public,object_key,file_name,mime_type,media_type,size_bytes,duration_seconds,part_bytes,part_count,target_room_type,target_room_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
+      [id,req.user.id,recipientId,data.purpose==='discover',objectKey,data.fileName,data.mimeType,data.mediaType,data.sizeBytes,data.durationSeconds || null,chunked?PART_BYTES:null,chunked?partCount(data.sizeBytes):null,chunked?(data.groupId?'groups':data.topicId?'topics':null):null,chunked?(data.groupId||data.topicId||null):null]
     );
     if (recipientIds.length) {
       for (const userId of recipientIds) await client.query('INSERT INTO media_attachment_recipients(media_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[id,userId]);
@@ -431,10 +457,10 @@ app.post('/api/media/init', auth, asyncRoute(async (req, res) => {
     await client.query('COMMIT');
   } catch(error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
-  res.status(201).json({ id, uploadPath: '/media/' + id + '/content', objectKey });
+  res.status(201).json(chunked?{id,format:PART_FORMAT,partBytes:PART_BYTES,partCount:partCount(data.sizeBytes),recipientIds}:{id, uploadPath: '/media/' + id + '/content', objectKey});
 }));
 app.put('/api/media/:id/content', auth, express.raw({ type:'application/octet-stream', limit:'105mb' }), asyncRoute(async(req,res) => {
-  const q=await db.query('SELECT object_key,size_bytes,is_public FROM media_attachments WHERE id=$1 AND sender_id=$2 AND completed_at IS NULL',[req.params.id,req.user.id]);
+  const q=await db.query('SELECT object_key,size_bytes,is_public FROM media_attachments WHERE id=$1 AND sender_id=$2 AND completed_at IS NULL AND part_count IS NULL',[req.params.id,req.user.id]);
   if(!q.rowCount)return res.status(404).json({error:'Medya yüklemesi bulunamadı.'});
   const expectedBytes=Number(q.rows[0].size_bytes)+(q.rows[0].is_public?0:16);
   if(!Buffer.isBuffer(req.body)||req.body.length!==expectedBytes)return res.status(400).json({error:'Medya boyutu doğrulanamadı.'});
@@ -442,31 +468,94 @@ app.put('/api/media/:id/content', auth, express.raw({ type:'application/octet-st
   if(!uploaded.ok)return res.status(502).json({error:'Medya depolamaya aktarılamadı.'});
   res.json({ok:true});
 }));
+const mediaPartObjectKey=(media,index)=>media.object_key+'.part-'+index;
+const withOwnedMedia = async(id,actor,fn)=>{
+  const client=await db.connect();
+  try{
+    await client.query('BEGIN');
+    const q=await client.query('SELECT * FROM media_attachments WHERE id=$1 AND sender_id=$2 FOR UPDATE',[id,actor]);
+    if(!q.rowCount)throw Object.assign(new Error('Medya yüklemesi bulunamadı.'),{status:404});
+    const result=await fn(client,q.rows[0]);
+    await client.query('COMMIT');return result;
+  }catch(error){await client.query('ROLLBACK');throw error;}
+  finally{client.release();}
+};
+app.put('/api/media/:id/parts/:index',auth,mediaPartLimiter,express.raw({type:'application/octet-stream',limit:'5mb'}),asyncRoute(async(req,res)=>{
+  const id=uuidSchema.parse(req.params.id),index=z.coerce.number().int().min(0).max(511).parse(req.params.index);
+  await withOwnedMedia(id,req.user.id,async(client,media)=>{
+    if(!media.part_count||media.completed_at||index>=media.part_count)throw Object.assign(new Error('Bu parça yüklenemez.'),{status:409});
+    const expected=partLength(Number(media.size_bytes),index)+AUTH_BYTES;
+    if(!Buffer.isBuffer(req.body)||req.body.length!==expected)throw Object.assign(new Error('Parça boyutu doğrulanamadı.'),{status:400});
+    const digest=createHash('sha256').update(req.body).digest('hex');
+    const existing=await client.query('SELECT cipher_hash FROM media_parts WHERE media_id=$1 AND part_index=$2',[id,index]);
+    if(existing.rowCount){
+      if(existing.rows[0].cipher_hash!==digest)throw Object.assign(new Error('Parça değiştirilemez.'),{status:409});
+      return; // Idempotent retry of exactly the same ciphertext only.
+    }
+    const previous=await client.query('SELECT count(*)::int AS total FROM media_parts WHERE media_id=$1',[id]);
+    if(previous.rows[0].total!==index)throw Object.assign(new Error('Parçaları sırasıyla yükleyin.'),{status:409});
+    const key=mediaPartObjectKey(media,index);
+    const uploaded=await fetch(presignMediaUrl('PUT',key,300),{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:req.body,signal:AbortSignal.timeout(60000)});
+    if(!uploaded.ok)throw Object.assign(new Error('Parça depolamaya aktarılamadı.'),{status:502});
+    const stored=await fetch(presignMediaUrl('HEAD',key,60),{method:'HEAD',signal:AbortSignal.timeout(15000)});
+    if(!stored.ok||Number(stored.headers.get('content-length'))!==expected)throw Object.assign(new Error('Parça depolama boyutu doğrulanamadı.'),{status:502});
+    await client.query('INSERT INTO media_parts(media_id,part_index,cipher_bytes,cipher_hash) VALUES($1,$2,$3,$4)',[id,index,expected,digest]);
+  });
+  res.json({ok:true});
+}));
 app.post('/api/media/:id/complete', auth, asyncRoute(async (req,res) => {
-  const q = await db.query('SELECT object_key,size_bytes,is_public FROM media_attachments WHERE id=$1 AND sender_id=$2', [req.params.id,req.user.id]);
-  if (!q.rowCount) return res.status(404).json({error:'Medya yüklemesi bulunamadı.'});
-  const check = await fetch(presignMediaUrl('HEAD',q.rows[0].object_key,60), { method:'HEAD' });
-  if (!check.ok) return res.status(400).json({error:'Medya dosyası depolamaya ulaşmadı.'});
-  const expectedBytes = Number(q.rows[0].size_bytes) + (q.rows[0].is_public ? 0 : 16);
-  if (Number(check.headers.get('content-length')) !== expectedBytes) return res.status(400).json({error:'Depolanan medya boyutu doğrulanamadı.'});
-  await db.query('UPDATE media_attachments SET completed_at=COALESCE(completed_at,now()) WHERE id=$1 AND sender_id=$2',[req.params.id,req.user.id]);
+  const id=uuidSchema.parse(req.params.id);
+  await withOwnedMedia(id,req.user.id,async(client,media)=>{
+    if(media.completed_at)return;
+    if(media.part_count){
+      const parts=await client.query('SELECT part_index,cipher_bytes FROM media_parts WHERE media_id=$1 ORDER BY part_index',[id]);
+      if(parts.rowCount!==media.part_count||parts.rows.some((p,i)=>p.part_index!==i||p.cipher_bytes!==partLength(Number(media.size_bytes),i)+AUTH_BYTES))
+        throw Object.assign(new Error('Eksik veya geçersiz parçalar var.'),{status:400});
+      if(media.target_room_id){
+        const t=roomTables[media.target_room_type];
+        if(!t)throw Object.assign(new Error('Sohbet bulunamadı.'),{status:404});
+        const locked=await client.query(`SELECT id FROM ${t.room} WHERE id=$1 FOR SHARE`,[media.target_room_id]);
+        if(!locked.rowCount)throw Object.assign(new Error('Sohbet bulunamadı.'),{status:404});
+        const actual=await client.query(`SELECT user_id FROM ${t.members} WHERE ${t.key}=$1`,[media.target_room_id]);
+        const expected=await client.query('SELECT user_id FROM media_attachment_recipients WHERE media_id=$1',[id]);
+        const allowed=new Set(expected.rows.map(x=>x.user_id));
+        if(!actual.rows.some(x=>x.user_id===req.user.id)||actual.rowCount!==allowed.size+1||actual.rows.some(x=>x.user_id!==req.user.id&&!allowed.has(x.user_id)))
+          throw Object.assign(new Error('Sohbet üyeleri değişti; dosyayı yeniden gönderin.'),{status:409});
+      }
+    }else{
+      const check=await fetch(presignMediaUrl('HEAD',media.object_key,60),{method:'HEAD'});
+      if(!check.ok)throw Object.assign(new Error('Medya dosyası depolamaya ulaşmadı.'),{status:400});
+      const expectedBytes=Number(media.size_bytes)+(media.is_public?0:16);
+      if (Number(check.headers.get('content-length')) !== expectedBytes)throw Object.assign(new Error('Depolanan medya boyutu doğrulanamadı.'),{status:400});
+    }
+    await client.query('UPDATE media_attachments SET completed_at=COALESCE(completed_at,now()) WHERE id=$1 AND sender_id=$2',[id,req.user.id]);
+  });
   res.json({ok:true});
 }));
 const findReadableMedia = (id, userId) => db.query(
-    `SELECT ma.object_key,ma.file_name AS "fileName",ma.mime_type AS "mimeType",ma.media_type AS "mediaType",ma.size_bytes AS "sizeBytes",ma.duration_seconds AS "durationSeconds"
+    `SELECT ma.object_key,ma.file_name AS "fileName",ma.mime_type AS "mimeType",ma.media_type AS "mediaType",ma.size_bytes AS "sizeBytes",ma.duration_seconds AS "durationSeconds",ma.part_bytes AS "partBytes",ma.part_count AS "partCount"
      FROM media_attachments ma
      WHERE ma.id=$1 AND (ma.sender_id=$2 OR ma.recipient_id=$2 OR ma.is_public=true OR EXISTS(SELECT 1 FROM media_attachment_recipients mar WHERE mar.media_id=ma.id AND mar.user_id=$2)) AND ma.completed_at IS NOT NULL`,
     [id,userId]
   );
+app.get('/api/media/pending-uploads',auth,asyncRoute(async(req,res)=>{
+ const rows=await db.query('SELECT id,file_name AS "fileName",size_bytes AS "sizeBytes",created_at AS "createdAt" FROM media_attachments WHERE sender_id=$1 AND part_count IS NOT NULL AND completed_at IS NULL ORDER BY created_at',[req.user.id]);
+ res.json({uploads:rows.rows});
+}));
 app.get('/api/media/:id', auth, asyncRoute(async (req,res) => {
   const q=await findReadableMedia(uuidSchema.parse(req.params.id),req.user.id);
   if(!q.rowCount)return res.status(404).json({error:'Medya bulunamadı veya henüz hazır değil.'});
   const item=q.rows[0];
+  if(item.partCount){
+    const {object_key,...metadata}=item;
+    return res.json({...metadata,format:PART_FORMAT});
+  }
   res.json({...item,downloadPath:'/api/media/'+req.params.id+'/content',downloadUrl:presignMediaUrl('GET',item.object_key,900)});
 }));
 app.get('/api/media/:id/content', auth, asyncRoute(async (req,res) => {
   const q=await findReadableMedia(uuidSchema.parse(req.params.id),req.user.id);
   if(!q.rowCount)return res.status(404).json({error:'Medya bulunamadı veya henüz hazır değil.'});
+  if(q.rows[0].partCount)return res.status(409).json({error:'Bu dosya için Naber’in yeni sürümü gerekir.'});
   const abort=new AbortController();
   res.once('close',()=>abort.abort());
   const response=await fetch(presignMediaUrl('GET',q.rows[0].object_key,900),{signal:abort.signal});
@@ -482,14 +571,41 @@ app.get('/api/media/:id/content', auth, asyncRoute(async (req,res) => {
   try{await pipeline(Readable.fromWeb(response.body),res);}
   catch(error){if(!res.destroyed)res.destroy(error);}
 }));
-app.delete('/api/media/:id', auth, asyncRoute(async (req,res) => {
-  const q=await db.query('SELECT object_key FROM media_attachments WHERE id=$1 AND sender_id=$2',[req.params.id,req.user.id]);
-  if(!q.rowCount)return res.json({ok:true});
-  const deleted = await fetch(presignMediaUrl('DELETE', q.rows[0].object_key, 60), { method: 'DELETE' });
-  if (!deleted.ok && deleted.status !== 404) {
-    return res.status(502).json({ error: 'Medya depolamadan silinemedi.' });
+app.get('/api/media/:id/parts/:index',auth,mediaPartLimiter,asyncRoute(async(req,res)=>{
+  const id=uuidSchema.parse(req.params.id),index=z.coerce.number().int().min(0).max(511).parse(req.params.index);
+  const q=await findReadableMedia(id,req.user.id);
+  if(!q.rowCount||!q.rows[0].partCount||index>=q.rows[0].partCount)return res.status(404).json({error:'Dosya parçası bulunamadı.'});
+  const media=q.rows[0];
+  const part=await db.query('SELECT cipher_bytes FROM media_parts WHERE media_id=$1 AND part_index=$2',[id,index]);
+  if(!part.rowCount)return res.status(404).json({error:'Dosya parçası bulunamadı.'});
+  const abort=new AbortController();res.once('close',()=>abort.abort());
+  const upstream=await fetch(presignMediaUrl('GET',mediaPartObjectKey(media,index),900),{signal:abort.signal});
+  const length=part.rows[0].cipher_bytes;
+  if(!upstream.ok||!upstream.body||Number(upstream.headers.get('content-length'))!==length){
+    await upstream.body?.cancel();return res.status(502).json({error:'Dosya parçası okunamadı veya eksik.'});
   }
-  await db.query('DELETE FROM media_attachments WHERE id=$1 AND sender_id=$2',[req.params.id,req.user.id]);
+  res.setHeader('Content-Type','application/octet-stream');res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Length',length);
+  try{await pipeline(Readable.fromWeb(upstream.body),res);}catch(error){if(!res.destroyed)res.destroy(error);}
+}));
+app.delete('/api/media/:id', auth, asyncRoute(async (req,res) => {
+  const id=uuidSchema.parse(req.params.id);
+  try{
+    await withOwnedMedia(id,req.user.id,async(client,media)=>{
+      if(req.query.pendingOnly==='1'&&(media.completed_at||!media.part_count))throw Object.assign(new Error('Yükleme artık beklemede değil.'),{status:409});
+      let keys=[media.object_key];
+      if(media.part_count){
+        const parts=await client.query('SELECT part_index FROM media_parts WHERE media_id=$1 ORDER BY part_index',[id]);
+        keys=parts.rows.map(p=>mediaPartObjectKey(media,p.part_index));
+        // A PUT may have reached storage immediately before a database/network failure.
+        if(!media.completed_at&&parts.rowCount<media.part_count)keys.push(mediaPartObjectKey(media,parts.rowCount));
+      }
+      for(let offset=0;offset<keys.length;offset+=8){
+        const results=await Promise.all(keys.slice(offset,offset+8).map(key=>fetch(presignMediaUrl('DELETE',key,60),{method:'DELETE'})));
+        if(results.some(r=>!r.ok&&r.status!==404))throw Object.assign(new Error('Medya depolamadan silinemedi.'),{status:502});
+      }
+      await client.query('DELETE FROM media_attachments WHERE id=$1 AND sender_id=$2',[id,req.user.id]);
+    });
+  }catch(error){if(error.status!==404)throw error;}
   res.json({ok:true});
 }));
 

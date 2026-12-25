@@ -591,11 +591,12 @@ button.primary,#loginBtn,#registerBtn,#recoverBtn{background:#38586b!important;c
 </section></div><div class="foot">Mesaj içerikleri uçtan uca şifrelenir.</div></aside><section class="chat"><div class="chathead"><div style="display:flex;align-items:center"><button id="backChat" type="button" class="back-chat naber-icon-button" aria-label="Geri"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M18.5 5.5 9 15l9.5 9.5M9.5 15H25"/></svg></button><div><b id="chatTitle">Naber</b><div class="muted" id="chatSub">Bir kullanıcı adıyla sohbet başlat</div></div></div><div style="display:flex;gap:6px"><button id="voiceCall" class="naber-icon-button" type="button" aria-label="Sesli ara" title="Sesli ara"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M8.05 4.75 11.1 4.2c.72-.13 1.42.3 1.63 1l1.28 4.2c.18.6-.05 1.24-.56 1.58l-1.92 1.28a16.4 16.4 0 0 0 7.43 7.43l1.28-1.92c.34-.51.98-.74 1.58-.56l4.2 1.28c.7.21 1.13.91 1 1.63l-.55 3.05c-.13.72-.76 1.24-1.49 1.24C12.08 24.43 5.57 17.92 5.57 10.1c0-.73.52-1.36 1.24-1.49Z"/></svg></button><button id="videoCall" class="naber-icon-button" type="button" aria-label="Görüntülü ara" title="Görüntülü ara"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="3.8" y="7.2" width="16.2" height="15.6" rx="3.1"/><path d="m20 12.1 6.2-3.8v14.4L20 18.9V12.1Z"/></svg></button><button id="topicAddMembers" type="button" class="naber-icon-button hidden" aria-label="Sohbeti yönet" title="Sohbeti yönet"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><circle cx="11" cy="9" r="4.2"/><path d="M3.8 24c.5-4.5 3.1-7 7.2-7s6.7 2.5 7.2 7M23 10v9M18.5 14.5h9"/></svg></button><button id="shareLink" class="naber-icon-button" type="button" aria-label="Profil bağlantısını kopyala" title="Profil bağlantısını kopyala"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M17 5h8v8M25 5 14 16"/><path d="M22 16v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2h7"/></svg></button></div></div><div id="callPanel" class="notice hidden" style="margin:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px"><span id="callStatus">Arama</span><div style="display:flex;gap:6px"><button id="acceptCall" type="button" class="hidden" style="background:#087e72;color:white">Kabul et</button><button id="declineCall" type="button" style="background:#b42318;color:white">Reddet</button><button id="endCall" type="button" class="hidden" style="background:#b42318;color:white">Kapat</button></div></div><div id="callMedia" class="hidden" style="margin:0 14px 10px;position:relative;min-height:180px;background:#14201e;border-radius:14px;overflow:hidden"><video id="remoteVideo" autoplay playsinline style="display:block;width:100%;max-height:360px;object-fit:contain;background:#101817"></video><video id="localVideo" autoplay muted playsinline style="position:absolute;right:10px;bottom:10px;width:clamp(90px,24%,150px);max-height:120px;object-fit:cover;border:2px solid white;border-radius:10px;background:#26332f"></video></div><audio id="remoteAudio" autoplay playsinline></audio><div id="appMsg" class="notice hidden" style="margin:10px 14px"></div><div id="empty" class="empty"><div><div class="naber-empty-icon"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="3.5" y="6.5" width="23" height="17" rx="3"/><path d="m4.5 9 10.5 8L25.5 9"/></svg></div><h2>Özel sohbetlerin burada</h2><p>Kullanıcı adını yazarak yeni bir sohbet başlat.</p></div></div><div id="chatlog" class="chatlog hidden"></div><div id="composer" class="composer hidden"><div class="composer-row"><button id="plusMenu" class="plus-btn" type="button" aria-expanded="false" aria-label="Ekler"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 5v20M5 15h20"/></svg></button><button type="button" id="recordVoice" class="naber-icon-button" aria-label="Sesli mesaj kaydet" title="Sesli mesaj kaydet">🎙</button><button type="button" id="cancelVoice" class="hidden" aria-label="Kaydı iptal et">İptal</button><textarea id="draft" rows="1" enterkeyhint="send" placeholder="Mesaj yaz"></textarea><button id="send" class="send-fallback" type="button" aria-label="Mesajı gönder"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true" style="stroke:#fff"><path d="M5 15 25 15M16 6l9 9-9 9"/></svg></button></div><div id="attachMenu" class="attach-menu hidden"><button type="button" data-action="photos"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="3.5" y="4.5" width="23" height="21" rx="3"/><circle cx="11" cy="11" r="2.2"/><path d="m5 22 7-7 4.5 4 3.5-3 5 6"/></svg><span>Fotoğraflar</span></button><button type="button" data-action="camera"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 10a2.5 2.5 0 0 1 2.5-2.5h4l2-2h5l2 2h4A2.5 2.5 0 0 1 26 10v12a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 4 22Z"/><circle cx="15" cy="16" r="5"/></svg><span>Kamera</span></button><button type="button" data-action="location"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M24 12.5c0 6.2-9 13-9 13s-9-6.8-9-13a9 9 0 1 1 18 0Z"/><circle cx="15" cy="12.5" r="3"/></svg><span>Konum</span></button><button type="button" data-action="contact"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="9" r="5"/><path d="M5 25a10 10 0 0 1 20 0"/></svg><span>Kişi</span></button><button type="button" data-action="document"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M8 3.5h9l6 6V26H8a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Z"/><path d="M17 4v6h6M10 16h10M10 20h10"/></svg><span>Belge</span></button><button type="button" data-action="poll"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><path d="M5 25V5M5 25h21"/><rect x="9" y="15" width="4" height="7" rx="1"/><rect x="16" y="10" width="4" height="12" rx="1"/><rect x="23" y="5" width="3" height="17" rx="1"/></svg><span>Anket</span></button><button type="button" data-action="event"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="4" y="6.5" width="22" height="20" rx="3"/><path d="M9 3.5v6M21 3.5v6M4 12h22M9 17h3M17 17h3M9 21h3"/></svg><span>Etkinlik</span></button><button type="button" data-action="video"><svg class="naber-icon-svg" viewBox="0 0 30 30" aria-hidden="true"><rect x="3.5" y="6" width="23" height="18" rx="3"/><path d="m12 11 7 4-7 4Z"/></svg><span>Video</span></button></div><input id="photoFile" type="file" accept="image/*" class="hidden"><input id="cameraFile" type="file" accept="image/*" capture="environment" class="hidden"><input id="videoFile" type="file" accept="video/*" class="hidden"><input id="documentFile" type="file" class="hidden"></div></section></section><footer class="foot">Naber · Mesajların içeriği yalnızca sohbet katılımcıları tarafından okunabilir.</footer></main>
 <script type="module">
 import sodium from "https://cdn.jsdelivr.net/npm/libsodium-wrappers@0.7.15/+esm";
+import {PART_BYTES,DOCUMENT_MAX_BYTES,PART_FORMAT,AUTH_BYTES,partCount,partLength,partNonce,checkManifest} from "/media-parts.mjs";
 (()=>{'use strict';
 const $=id=>document.getElementById(id);let token='',me=null,privateKey=null,peer=null,ws=null,syncTimer=null;
 const b64=b=>sodium.to_base64(b,sodium.base64_variants.URLSAFE_NO_PADDING),unb64=s=>sodium.from_base64(s,sodium.base64_variants.URLSAFE_NO_PADDING);
 const showMsg=(t,bad=false)=>{const el=$('app').classList.contains('hidden')?$('msg'):$('appMsg');el.textContent=t;el.classList.remove('hidden','bad');if(bad)el.classList.add('bad')};
-const api=async(path,body,method='POST',auth=true)=>{const r=await fetch('/api'+path,{method,headers:{'Content-Type':'application/json',...(auth&&token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Sunucu isteği başarısız ('+r.status+')');return d};
+const api=async(path,body,method='POST',auth=true)=>{const r=await fetch('/api'+path,{method,headers:{'Content-Type':'application/json',...(auth&&token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error(d.error||'Sunucu isteği başarısız ('+r.status+')'),{status:r.status});return d};
 const setTab=name=>{['login','register','recover'].forEach(x=>{$(x+'Form').classList.toggle('hidden',x!==name);$('tab'+x[0].toUpperCase()+x.slice(1)).classList.toggle('active',x===name)});$('msg').classList.add('hidden')};
 const store=()=>{localStorage.setItem('nova_token',token);localStorage.setItem('nova_user',me.username);if(privateKey)localStorage.setItem('nova_private_'+me.username,b64(privateKey))};
 const enter=(d,secret)=>{token=d.token;me=d.user;privateKey=secret;store();$('auth').classList.add('hidden');$('app').classList.remove('hidden');$('accountMenuName').textContent='@'+me.username;$('topRight').textContent='@'+me.username;connect();renderConversations();renderGroups();renderTopics();if(discoverRequestId)document.querySelector('[data-directory-tab=discover]')?.click()};
@@ -835,13 +836,63 @@ $('viewStatuses').onclick=async()=>{
 const history=()=>readLocal(peer);
 const attachmentCache=new Map();
 const render=()=>{$('chatlog').innerHTML='';for(const m of history()){const full=attachmentCache.get(m.id);bubble(full?.text??m.text,m.mine,m.createdAt,m.deliveredAt)}};
-const mediaObjectUrls=new Map();
+const mediaObjectUrls=new Map(), mediaTemporaryFiles=new Map();
+let largeDownloadInProgress=false;
 new MutationObserver(()=>{
  for(const [container,url] of mediaObjectUrls){
-  if(!container.isConnected){URL.revokeObjectURL(url);mediaObjectUrls.delete(container)}
+  if(!container.isConnected){URL.revokeObjectURL(url);mediaObjectUrls.delete(container);const file=mediaTemporaryFiles.get(container);if(file){void file.dir.removeEntry(file.name).catch(()=>{});mediaTemporaryFiles.delete(container)}}
  }
 }).observe($('chatlog'),{childList:true,subtree:true});
+const chunkDownloadButton=(payload,container)=>{
+ container.innerHTML='';
+ const label=document.createElement('div');label.textContent=(payload.name||'Büyük dosya')+' · '+(Number(payload.size)/1024/1024).toFixed(1)+' MB';
+ const button=document.createElement('button');button.textContent='Şifreli dosyayı indir';
+ container.append(label,button);
+ button.onclick=async()=>{
+  if(largeDownloadInProgress)return;
+  largeDownloadInProgress=true;button.disabled=true;
+  const session=token;let writer=null,dir=null,name=null,retained=false;
+  try{
+   // Save picker must run within the button's user gesture. No full-file RAM fallback.
+   let handle;
+   if(typeof window.showSaveFilePicker==='function')handle=await window.showSaveFilePicker({suggestedName:String(payload.name||'naber-belge').replace(/[\\/]/g,'_')});
+   else{
+    if(!navigator.storage?.getDirectory)throw Error('Bu tarayıcı büyük dosya için disk yazmayı desteklemiyor. Naber uygulamasında açın.');
+    const quota=await navigator.storage.estimate?.();if(quota?.quota&&quota.quota-(quota.usage||0)<Number(payload.size)+PART_BYTES)throw Error('Tarayıcıda yeterli boş depolama alanı yok.');
+    dir=await navigator.storage.getDirectory();name='naber-part-download-'+crypto.randomUUID();handle=await dir.getFileHandle(name,{create:true});
+   }
+   if(typeof handle.createWritable!=='function')throw Error('Bu tarayıcı büyük dosya kaydetmeyi desteklemiyor. Naber uygulamasında açın.');
+   if(token!==session||!container.isConnected)throw Error('Sohbet kapatıldı.');
+   const meta=await api('/media/'+encodeURIComponent(payload.mediaId),undefined,'GET');checkManifest(payload,meta);
+   const key=unb64(payload.key),prefix=unb64(payload.nonce);
+   if(key.length!==sodium.crypto_secretbox_KEYBYTES||prefix.length!==16)throw Error('Dosya anahtarı geçersiz.');
+   writer=await handle.createWritable();
+   for(let index=0;index<payload.partCount;index++){
+    if(token!==session||!container.isConnected)throw Error('Sohbet kapatıldı.');
+    const expected=partLength(payload.size,index);
+    const response=await fetch('/api/media/'+encodeURIComponent(payload.mediaId)+'/parts/'+index,{headers:{Authorization:'Bearer '+session},cache:'no-store'});
+    if(!response.ok||Number(response.headers.get('content-length'))!==expected+AUTH_BYTES)throw Error('Dosya parçası bulunamadı.');
+    const encrypted=new Uint8Array(await response.arrayBuffer());
+    if(encrypted.length!==expected+AUTH_BYTES)throw Error('Dosya parçası eksik.');
+    const clear=sodium.crypto_secretbox_open_easy(encrypted,partNonce(prefix,index),key);
+    if(!clear||clear.length!==expected)throw Error('Dosya parçası doğrulanamadı.');
+    await writer.write(clear);button.textContent='%'+Math.round((index+1)*100/payload.partCount)+' indirildi';
+   }
+   if(token!==session||!container.isConnected)throw Error('Sohbet kapatıldı.');
+   await writer.close();writer=null;
+   if(dir){
+    const file=await handle.getFile();if(file.size!==payload.size)throw Error('Dosya boyutu doğrulanamadı.');
+    const url=URL.createObjectURL(file);
+    mediaObjectUrls.set(container,url);mediaTemporaryFiles.set(container,{dir,name});retained=true;
+    const link=document.createElement('a');link.href=url;link.download=payload.name||'naber-belge';link.textContent='Doğrulandı · Dosyayı kaydet';container.append(link);button.remove();
+   }else button.textContent='Dosya doğrulandı ve kaydedildi';
+  }catch(error){if(error.name!=='AbortError')showMsg('Dosya indirilemedi: '+error.message,true);button.textContent='Yeniden indir';button.disabled=false;}
+  finally{if(writer)await writer.abort().catch(()=>{});if(dir&&name&&!retained)await dir.removeEntry(name).catch(()=>{});largeDownloadInProgress=false;}
+ };
+};
 const loadEncryptedMedia=async(payload,container)=>{
+ if(payload.format===PART_FORMAT){chunkDownloadButton(payload,container);return;}
+
 
  try{
   const meta=await api('/media/'+encodeURIComponent(payload.mediaId),undefined,'GET');
@@ -1041,10 +1092,10 @@ const compressOversizeVideo=async(file)=>{
 };
 const captureMediaTarget=()=>({recipient:peer,topicId:activeTopic,groupId:activeGroup,sender:me,sessionToken:token,members:activeTopic?topicMembers:activeGroup?groupMembers:null});
 const sendEncryptedMedia=async(file,kind,target=captureMediaTarget())=>{
- const {recipient,topicId,groupId,sender,sessionToken,members}=target;
+ const {recipient,topicId,groupId,sender,sessionToken}=target;let members=target.members;
  if(!recipient&&!groupId&&!topicId)throw Error('Önce birebir, grup veya konu sohbeti açın.');
  if(!privateKey||privateKey.length!==sodium.crypto_box_SECRETKEYBYTES)throw Error('Bu cihazda şifreleme anahtarı açık değil. Kurtarma anahtarıyla hesabınızı kurtarın.');
- const maxMB={image:25,video:100,audio:25,document:100}[kind],max=maxMB*1024*1024;if(file.size>max&&kind==='video'){showMsg('Video 100 MB sınırına göre sıkıştırılıyor…');file=await compressOversizeVideo(file)}if(!file.size||file.size>max)throw Error('Dosya boş veya '+maxMB+' MB sınırını aşıyor.');
+ const maxMB={image:25,video:100,audio:25,document:2048}[kind],max=kind==='document'?DOCUMENT_MAX_BYTES:maxMB*1024*1024;if(file.size>max&&kind==='video'){showMsg('Video 100 MB sınırına göre sıkıştırılıyor…');file=await compressOversizeVideo(file)}if(!file.size||file.size>max)throw Error('Dosya boş veya '+maxMB+' MB sınırını aşıyor.');
  let peerUser=null;
  const initTarget=topicId?{topicId}:groupId?{groupId}:{to:recipient};
  if(!members)peerUser=await api('/users/'+encodeURIComponent(recipient),undefined,'GET');
@@ -1053,17 +1104,53 @@ const sendEncryptedMedia=async(file,kind,target=captureMediaTarget())=>{
  const duration=kind==='video'?await new Promise((resolve,reject)=>{const v=document.createElement('video'),url=URL.createObjectURL(file),done=()=>{v.removeAttribute('src');v.load();URL.revokeObjectURL(url)};v.preload='metadata';v.onloadedmetadata=()=>{const n=v.duration;done();if(Number.isFinite(n)&&n>0)resolve(n);else reject(Error('Video süresi okunamadı.'))};v.onerror=()=>{done();reject(Error('Video dosyası açılamadı.'))};v.src=url}):undefined;
  if(token!==sessionToken)return;
  const mime=kind==='document'?'application/octet-stream':(file.type.split(';')[0]||(kind==='video'?'video/webm':kind==='audio'?'audio/webm':'image/jpeg'));
- const initialized=await api('/media/init',{...initTarget,fileName:file.name,mimeType:mime,mediaType:kind,sizeBytes:file.size,durationSeconds:duration});let completed=false;
+ const chunked=kind==='document'&&file.size>100*1024*1024;
+ let initialized;
+ try{initialized=await api('/media/init',{...initTarget,fileName:file.name,mimeType:mime,mediaType:kind,sizeBytes:file.size,durationSeconds:duration,...(chunked?{format:PART_FORMAT}:{})});}
+ catch(error){
+  if(chunked&&error.status===409&&token===sessionToken){
+   const data=await api('/media/pending-uploads',undefined,'GET');
+   const rows=data.uploads||[];
+   if(rows.length&&token===sessionToken&&confirm('Tamamlanmamış yüklemeler:\n'+rows.map(row=>row.fileName+' · '+(Number(row.sizeBytes)/1024/1024).toFixed(1)+' MB').join('\n')+'\nBu bekleyen yüklemeler iptal edilsin mi? Gönderilmiş mesajlar silinmez.')){
+    for(const row of rows){if(token!==sessionToken)break;await api('/media/'+row.id+'?pendingOnly=1',undefined,'DELETE');}
+    throw Error('Bekleyen yüklemeler iptal edildi. Yeniden deneyin.');
+   }
+  }
+  throw error;
+ }
+ let completed=false,messageRequested=false;
  try{
-  showMsg('Dosya uçtan uca şifreleniyor…');const key=sodium.randombytes_buf(sodium.crypto_secretbox_KEYBYTES),nonce=sodium.randombytes_buf(sodium.crypto_secretbox_NONCEBYTES),encrypted=sodium.crypto_secretbox_easy(new Uint8Array(await file.arrayBuffer()),nonce,key);
-  showMsg('Şifreli dosya yükleniyor…');const upload=await fetch('/api'+initialized.uploadPath,{method:'PUT',headers:{Authorization:'Bearer '+sessionToken,'Content-Type':'application/octet-stream'},body:new Blob([encrypted],{type:'application/octet-stream'})}),uploadResult=await upload.json().catch(()=>({}));if(!upload.ok)throw Error(uploadResult.error||'Dosya yüklenemedi ('+upload.status+').');
+  const key=sodium.randombytes_buf(sodium.crypto_secretbox_KEYBYTES),nonce=sodium.randombytes_buf(chunked?16:sodium.crypto_secretbox_NONCEBYTES);
+  if(chunked){
+   if(initialized.format!==PART_FORMAT||initialized.partBytes!==PART_BYTES||initialized.partCount!==partCount(file.size))throw Error('Sunucu büyük dosya aktarımını desteklemiyor.');
+   for(let index=0;index<initialized.partCount;index++){
+    if(token!==sessionToken)throw Error('Oturum değişti.');
+    const expected=partLength(file.size,index),clear=new Uint8Array(await file.slice(index*PART_BYTES,index*PART_BYTES+expected).arrayBuffer());
+    if(clear.length!==expected)throw Error('Dosya parçası okunamadı.');
+    const encrypted=sodium.crypto_secretbox_easy(clear,partNonce(nonce,index),key);
+    let uploaded=false;
+    for(let attempt=0;attempt<2&&!uploaded;attempt++){
+     try{
+      const response=await fetch('/api/media/'+initialized.id+'/parts/'+index,{method:'PUT',headers:{Authorization:'Bearer '+sessionToken,'Content-Type':'application/octet-stream'},body:new Blob([encrypted])});
+      if(!response.ok)throw Object.assign(Error('Parça yüklenemedi ('+response.status+').'),{status:response.status});
+      uploaded=true;
+     }catch(error){if(attempt===1||(error.status&&error.status<500)||token!==sessionToken)throw error;}
+    }
+    showMsg('Şifreli dosya yükleniyor · %'+Math.round((index+1)*100/initialized.partCount));
+   }
+  }else{
+   showMsg('Dosya uçtan uca şifreleniyor…');const encrypted=sodium.crypto_secretbox_easy(new Uint8Array(await file.arrayBuffer()),nonce,key);
+   showMsg('Şifreli dosya yükleniyor…');const upload=await fetch('/api'+initialized.uploadPath,{method:'PUT',headers:{Authorization:'Bearer '+sessionToken,'Content-Type':'application/octet-stream'},body:new Blob([encrypted],{type:'application/octet-stream'})}),uploadResult=await upload.json().catch(()=>({}));if(!upload.ok)throw Error(uploadResult.error||'Dosya yüklenemedi ('+upload.status+').');
+  }
   if(token!==sessionToken)return;
-  await api('/media/'+initialized.id+'/complete',{});completed=true;const envelope=JSON.stringify({type:kind,mediaId:initialized.id,name:file.name,mime,size:file.size,key:b64(key),nonce:b64(nonce),duration}),plain=sodium.from_string(envelope);
+  await api('/media/'+initialized.id+'/complete',{});completed=true;const envelope=JSON.stringify({type:kind,mediaId:initialized.id,name:file.name,mime,size:file.size,key:b64(key),nonce:b64(nonce),duration,...(chunked?{format:PART_FORMAT,partBytes:PART_BYTES,partCount:partCount(file.size)}:{})}),plain=sodium.from_string(envelope);
   if(token!==sessionToken)return;
-  if(topicId||groupId){const ciphertexts={};for(const member of members){if(!member.publicKey)throw Error('@'+member.username+' kullanıcısının şifreleme anahtarı bulunamadı.');ciphertexts[member.id]=b64(sodium.crypto_box_seal(plain,unb64(member.publicKey)))}const path=topicId?'/topics/'+topicId+'/messages':'/groups/'+groupId+'/messages',sent=await api(path,{ciphertexts}),item={id:sent.id,text:envelope,mine:true,sender:sender.username,createdAt:sent.createdAt};if(token!==sessionToken)return;if(topicId&&activeTopic===topicId){topicMessages.push(item);renderTopicMessages()}else if(groupId&&activeGroup===groupId){groupMessages.push(item);renderGroupMessages()}}
-  else{const sent=await api('/messages',{to:recipient,ciphertext:b64(sodium.crypto_box_seal(plain,unb64(peerUser.publicKey))),senderCiphertext:b64(sodium.crypto_box_seal(plain,unb64(sender.publicKey)))});if(token!==sessionToken)return;saveMessage(recipient,{id:sent.id,text:envelope,mine:true,createdAt:sent.createdAt})}
+  if(topicId||groupId){const memberPath=topicId?'/topics/'+topicId+'/members':'/groups/'+groupId+'/members';members=(await api(memberPath,undefined,'GET')).members||[];if(token!==sessionToken)return;
+  if(chunked){const expected=new Set(initialized.recipientIds||[]),current=members.filter(m=>m.id!==sender.id);if(current.length!==expected.size||current.some(m=>!expected.has(m.id)))throw Error('Sohbet üyeleri değişti; dosyayı yeniden gönderin.');}
+  const ciphertexts={};for(const member of members){if(!member.publicKey)throw Error('@'+member.username+' kullanıcısının şifreleme anahtarı bulunamadı.');ciphertexts[member.id]=b64(sodium.crypto_box_seal(plain,unb64(member.publicKey)))}const path=topicId?'/topics/'+topicId+'/messages':'/groups/'+groupId+'/messages';messageRequested=true;const sent=await api(path,{ciphertexts}),item={id:sent.id,text:envelope,mine:true,sender:sender.username,createdAt:sent.createdAt};if(token!==sessionToken)return;if(topicId&&activeTopic===topicId){topicMessages.push(item);renderTopicMessages()}else if(groupId&&activeGroup===groupId){groupMessages.push(item);renderGroupMessages()}}
+  else{messageRequested=true;const sent=await api('/messages',{to:recipient,ciphertext:b64(sodium.crypto_box_seal(plain,unb64(peerUser.publicKey))),senderCiphertext:b64(sodium.crypto_box_seal(plain,unb64(sender.publicKey)))});if(token!==sessionToken)return;saveMessage(recipient,{id:sent.id,text:envelope,mine:true,createdAt:sent.createdAt})}
   showMsg('Dosya şifrelenerek gönderildi.');
- }catch(error){if(!completed&&token===sessionToken)try{await api('/media/'+initialized.id,undefined,'DELETE')}catch{}throw error}
+ }finally{if(!completed||!messageRequested)try{await fetch('/api/media/'+initialized.id,{method:'DELETE',headers:{Authorization:'Bearer '+sessionToken}})}catch{}}
 };
 let voiceRecording=null,voiceStarting=false;
 const voiceButton=$('recordVoice'),cancelVoice=$('cancelVoice');
