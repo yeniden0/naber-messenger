@@ -7,6 +7,9 @@ import argon2 from 'argon2';
 import { randomBytes, createHash, createHmac, randomUUID } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { z } from 'zod';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { PART_BYTES, DOCUMENT_MAX_BYTES, PART_FORMAT, AUTH_BYTES, partCount, partLength } from './mobile/lib/media-parts.mjs';
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -69,8 +72,12 @@ app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'no-store, no-ca
 app.use(helmet({ contentSecurityPolicy: false }));
 const allowedOrigins = (process.env.ALLOWED_ORIGIN || '').split(',').map(x => x.trim()).filter(Boolean);
 app.use(cors({ origin: allowedOrigins.length ? allowedOrigins : false }));
+app.use('/api/media/:id/parts/:index',rateLimit({windowMs:60_000,limit:1800,standardHeaders:true,legacyHeaders:false}));
+app.use('/api/media/:id/parts/:index',(req,res,next)=>req.method==='PUT'&&!req.is('application/octet-stream')?res.status(415).json({error:'Parça ikili dosya olmalıdır.'}):next());
 app.use(express.json({ limit: '30mb' }));
-app.use('/api', rateLimit({ windowMs: 60_000, limit: 100, standardHeaders: true, legacyHeaders: false }));
+app.use('/api', rateLimit({ windowMs: 60_000, limit: 100, standardHeaders: true, legacyHeaders: false, skip:req=>/^\/media\/[0-9a-f-]{36}\/parts\/\d+$/i.test(req.path) }));
+const mediaPartLimiter=rateLimit({windowMs:60_000,limit:600,standardHeaders:true,legacyHeaders:false,keyGenerator:req=>req.user.id});
+app.get('/media-parts.mjs',(_req,res)=>res.type('text/javascript').sendFile('mobile/lib/media-parts.mjs',{root:process.cwd()}));
 // Keep authentication limits separate so a login attempt cannot consume
 // the registration or recovery allowance for the same browser/IP.
 const loginLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'Çok fazla giriş denemesi. Lütfen biraz bekleyip tekrar deneyin.' } });
@@ -139,6 +146,18 @@ async function init() {
     );
     ALTER TABLE media_attachments ALTER COLUMN recipient_id DROP NOT NULL;
     ALTER TABLE media_attachments ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT false;
+    ALTER TABLE media_attachments ADD COLUMN IF NOT EXISTS part_bytes INTEGER;
+    ALTER TABLE media_attachments ADD COLUMN IF NOT EXISTS part_count INTEGER;
+    ALTER TABLE media_attachments ADD COLUMN IF NOT EXISTS target_room_type TEXT;
+    ALTER TABLE media_attachments ADD COLUMN IF NOT EXISTS target_room_id UUID;
+    CREATE TABLE IF NOT EXISTS media_parts (
+      media_id UUID NOT NULL REFERENCES media_attachments(id) ON DELETE CASCADE,
+      part_index INTEGER NOT NULL CHECK (part_index BETWEEN 0 AND 511),
+      cipher_bytes INTEGER NOT NULL CHECK (cipher_bytes BETWEEN 17 AND 4194320),
+      cipher_hash TEXT NOT NULL,
+      PRIMARY KEY(media_id,part_index)
+    );
+
     DO $media_type_migration$
     BEGIN
       IF EXISTS (
@@ -258,7 +277,7 @@ async function auth(req, res, next) {
 
 app.get('/api/health', asyncRoute(async (_req, res) => {
   await db.query('SELECT 1');
-  res.json({ ok: true, service: 'nova-api', database: 'connected' });
+  res.json({ ok: true, service: 'naber-api', database: 'connected' });
 }));
 
 app.post('/api/register', registerLimiter, asyncRoute(async (req, res) => {
@@ -378,10 +397,13 @@ app.post('/api/media/init', auth, asyncRoute(async (req, res) => {
     mimeType: z.string().min(3).max(120),
     mediaType: z.enum(['image','video','audio','document']),
     sizeBytes: z.number().int().positive(),
+    format: z.literal(PART_FORMAT).optional(),
     durationSeconds: z.number().finite().positive().optional()
   }).parse(req.body);
-  const maxMB = { image: 25, video: 100, audio: 25, document: 100 }[data.mediaType];
-  const maxBytes = maxMB === 100 ? 100 * 1024 * 1024 : 25 * 1024 * 1024;
+  const chunked=data.format===PART_FORMAT;
+  if(chunked&&(data.purpose!=='chat'||data.mediaType!=='document'))return res.status(400).json({error:'Parçalı aktarım yalnızca özel sohbet belgeleri içindir.'});
+  const maxMB = chunked ? 2048 : { image: 25, video: 100, audio: 25, document: 100 }[data.mediaType];
+  const maxBytes = chunked ? DOCUMENT_MAX_BYTES : maxMB === 100 ? 100 * 1024 * 1024 : 25 * 1024 * 1024;
   if (data.sizeBytes > maxBytes) {
     return res.status(413).json({ error: `Dosya en fazla ${maxMB} MB olabilir.` });
   }
@@ -419,9 +441,15 @@ app.post('/api/media/init', auth, asyncRoute(async (req, res) => {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
+    if(chunked){
+      // Serialize reservations per account; leave old single-object uploads compatible.
+      await client.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
+      const pending=await client.query('SELECT count(*)::int AS total FROM media_attachments WHERE sender_id=$1 AND part_count IS NOT NULL AND completed_at IS NULL',[req.user.id]);
+      if(pending.rows[0].total>=2)throw Object.assign(new Error('Önce bekleyen büyük dosya yüklemesini tamamlayın veya iptal edin.'),{status:409});
+    }
     await client.query(
-      'INSERT INTO media_attachments(id,sender_id,recipient_id,is_public,object_key,file_name,mime_type,media_type,size_bytes,duration_seconds) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-      [id,req.user.id,recipientId,data.purpose==='discover',objectKey,data.fileName,data.mimeType,data.mediaType,data.sizeBytes,data.durationSeconds || null]
+      'INSERT INTO media_attachments(id,sender_id,recipient_id,is_public,object_key,file_name,mime_type,media_type,size_bytes,duration_seconds,part_bytes,part_count,target_room_type,target_room_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)',
+      [id,req.user.id,recipientId,data.purpose==='discover',objectKey,data.fileName,data.mimeType,data.mediaType,data.sizeBytes,data.durationSeconds || null,chunked?PART_BYTES:null,chunked?partCount(data.sizeBytes):null,chunked?(data.groupId?'groups':data.topicId?'topics':null):null,chunked?(data.groupId||data.topicId||null):null]
     );
     if (recipientIds.length) {
       for (const userId of recipientIds) await client.query('INSERT INTO media_attachment_recipients(media_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[id,userId]);
@@ -429,10 +457,10 @@ app.post('/api/media/init', auth, asyncRoute(async (req, res) => {
     await client.query('COMMIT');
   } catch(error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
-  res.status(201).json({ id, uploadPath: '/media/' + id + '/content', objectKey });
+  res.status(201).json(chunked?{id,format:PART_FORMAT,partBytes:PART_BYTES,partCount:partCount(data.sizeBytes),recipientIds}:{id, uploadPath: '/media/' + id + '/content', objectKey});
 }));
 app.put('/api/media/:id/content', auth, express.raw({ type:'application/octet-stream', limit:'105mb' }), asyncRoute(async(req,res) => {
-  const q=await db.query('SELECT object_key,size_bytes,is_public FROM media_attachments WHERE id=$1 AND sender_id=$2',[req.params.id,req.user.id]);
+  const q=await db.query('SELECT object_key,size_bytes,is_public FROM media_attachments WHERE id=$1 AND sender_id=$2 AND completed_at IS NULL AND part_count IS NULL',[req.params.id,req.user.id]);
   if(!q.rowCount)return res.status(404).json({error:'Medya yüklemesi bulunamadı.'});
   const expectedBytes=Number(q.rows[0].size_bytes)+(q.rows[0].is_public?0:16);
   if(!Buffer.isBuffer(req.body)||req.body.length!==expectedBytes)return res.status(400).json({error:'Medya boyutu doğrulanamadı.'});
@@ -440,33 +468,144 @@ app.put('/api/media/:id/content', auth, express.raw({ type:'application/octet-st
   if(!uploaded.ok)return res.status(502).json({error:'Medya depolamaya aktarılamadı.'});
   res.json({ok:true});
 }));
-app.post('/api/media/:id/complete', auth, asyncRoute(async (req,res) => {
-  const q = await db.query('SELECT object_key FROM media_attachments WHERE id=$1 AND sender_id=$2', [req.params.id,req.user.id]);
-  if (!q.rowCount) return res.status(404).json({error:'Medya yüklemesi bulunamadı.'});
-  const check = await fetch(presignMediaUrl('HEAD',q.rows[0].object_key,60), { method:'HEAD' });
-  if (!check.ok) return res.status(400).json({error:'Medya dosyası depolamaya ulaşmadı.'});
-  await db.query('UPDATE media_attachments SET completed_at=COALESCE(completed_at,now()) WHERE id=$1 AND sender_id=$2',[req.params.id,req.user.id]);
+const mediaPartObjectKey=(media,index)=>media.object_key+'.part-'+index;
+const withOwnedMedia = async(id,actor,fn)=>{
+  const client=await db.connect();
+  try{
+    await client.query('BEGIN');
+    const q=await client.query('SELECT * FROM media_attachments WHERE id=$1 AND sender_id=$2 FOR UPDATE',[id,actor]);
+    if(!q.rowCount)throw Object.assign(new Error('Medya yüklemesi bulunamadı.'),{status:404});
+    const result=await fn(client,q.rows[0]);
+    await client.query('COMMIT');return result;
+  }catch(error){await client.query('ROLLBACK');throw error;}
+  finally{client.release();}
+};
+app.put('/api/media/:id/parts/:index',auth,mediaPartLimiter,express.raw({type:'application/octet-stream',limit:'5mb'}),asyncRoute(async(req,res)=>{
+  const id=uuidSchema.parse(req.params.id),index=z.coerce.number().int().min(0).max(511).parse(req.params.index);
+  await withOwnedMedia(id,req.user.id,async(client,media)=>{
+    if(!media.part_count||media.completed_at||index>=media.part_count)throw Object.assign(new Error('Bu parça yüklenemez.'),{status:409});
+    const expected=partLength(Number(media.size_bytes),index)+AUTH_BYTES;
+    if(!Buffer.isBuffer(req.body)||req.body.length!==expected)throw Object.assign(new Error('Parça boyutu doğrulanamadı.'),{status:400});
+    const digest=createHash('sha256').update(req.body).digest('hex');
+    const existing=await client.query('SELECT cipher_hash FROM media_parts WHERE media_id=$1 AND part_index=$2',[id,index]);
+    if(existing.rowCount){
+      if(existing.rows[0].cipher_hash!==digest)throw Object.assign(new Error('Parça değiştirilemez.'),{status:409});
+      return; // Idempotent retry of exactly the same ciphertext only.
+    }
+    const previous=await client.query('SELECT count(*)::int AS total FROM media_parts WHERE media_id=$1',[id]);
+    if(previous.rows[0].total!==index)throw Object.assign(new Error('Parçaları sırasıyla yükleyin.'),{status:409});
+    const key=mediaPartObjectKey(media,index);
+    const uploaded=await fetch(presignMediaUrl('PUT',key,300),{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:req.body,signal:AbortSignal.timeout(60000)});
+    if(!uploaded.ok)throw Object.assign(new Error('Parça depolamaya aktarılamadı.'),{status:502});
+    const stored=await fetch(presignMediaUrl('HEAD',key,60),{method:'HEAD',signal:AbortSignal.timeout(15000)});
+    if(!stored.ok||Number(stored.headers.get('content-length'))!==expected)throw Object.assign(new Error('Parça depolama boyutu doğrulanamadı.'),{status:502});
+    await client.query('INSERT INTO media_parts(media_id,part_index,cipher_bytes,cipher_hash) VALUES($1,$2,$3,$4)',[id,index,expected,digest]);
+  });
   res.json({ok:true});
 }));
-app.get('/api/media/:id', auth, asyncRoute(async (req,res) => {
-  const q=await db.query(
-    `SELECT ma.object_key,ma.file_name AS "fileName",ma.mime_type AS "mimeType",ma.media_type AS "mediaType",ma.size_bytes AS "sizeBytes",ma.duration_seconds AS "durationSeconds"
+app.post('/api/media/:id/complete', auth, asyncRoute(async (req,res) => {
+  const id=uuidSchema.parse(req.params.id);
+  await withOwnedMedia(id,req.user.id,async(client,media)=>{
+    if(media.completed_at)return;
+    if(media.part_count){
+      const parts=await client.query('SELECT part_index,cipher_bytes FROM media_parts WHERE media_id=$1 ORDER BY part_index',[id]);
+      if(parts.rowCount!==media.part_count||parts.rows.some((p,i)=>p.part_index!==i||p.cipher_bytes!==partLength(Number(media.size_bytes),i)+AUTH_BYTES))
+        throw Object.assign(new Error('Eksik veya geçersiz parçalar var.'),{status:400});
+      if(media.target_room_id){
+        const t=roomTables[media.target_room_type];
+        if(!t)throw Object.assign(new Error('Sohbet bulunamadı.'),{status:404});
+        const locked=await client.query(`SELECT id FROM ${t.room} WHERE id=$1 FOR SHARE`,[media.target_room_id]);
+        if(!locked.rowCount)throw Object.assign(new Error('Sohbet bulunamadı.'),{status:404});
+        const actual=await client.query(`SELECT user_id FROM ${t.members} WHERE ${t.key}=$1`,[media.target_room_id]);
+        const expected=await client.query('SELECT user_id FROM media_attachment_recipients WHERE media_id=$1',[id]);
+        const allowed=new Set(expected.rows.map(x=>x.user_id));
+        if(!actual.rows.some(x=>x.user_id===req.user.id)||actual.rowCount!==allowed.size+1||actual.rows.some(x=>x.user_id!==req.user.id&&!allowed.has(x.user_id)))
+          throw Object.assign(new Error('Sohbet üyeleri değişti; dosyayı yeniden gönderin.'),{status:409});
+      }
+    }else{
+      const check=await fetch(presignMediaUrl('HEAD',media.object_key,60),{method:'HEAD'});
+      if(!check.ok)throw Object.assign(new Error('Medya dosyası depolamaya ulaşmadı.'),{status:400});
+      const expectedBytes=Number(media.size_bytes)+(media.is_public?0:16);
+      if (Number(check.headers.get('content-length')) !== expectedBytes)throw Object.assign(new Error('Depolanan medya boyutu doğrulanamadı.'),{status:400});
+    }
+    await client.query('UPDATE media_attachments SET completed_at=COALESCE(completed_at,now()) WHERE id=$1 AND sender_id=$2',[id,req.user.id]);
+  });
+  res.json({ok:true});
+}));
+const findReadableMedia = (id, userId) => db.query(
+    `SELECT ma.object_key,ma.file_name AS "fileName",ma.mime_type AS "mimeType",ma.media_type AS "mediaType",ma.size_bytes AS "sizeBytes",ma.duration_seconds AS "durationSeconds",ma.part_bytes AS "partBytes",ma.part_count AS "partCount"
      FROM media_attachments ma
      WHERE ma.id=$1 AND (ma.sender_id=$2 OR ma.recipient_id=$2 OR ma.is_public=true OR EXISTS(SELECT 1 FROM media_attachment_recipients mar WHERE mar.media_id=ma.id AND mar.user_id=$2)) AND ma.completed_at IS NOT NULL`,
-    [req.params.id,req.user.id]
+    [id,userId]
   );
+app.get('/api/media/pending-uploads',auth,asyncRoute(async(req,res)=>{
+ const rows=await db.query('SELECT id,file_name AS "fileName",size_bytes AS "sizeBytes",created_at AS "createdAt" FROM media_attachments WHERE sender_id=$1 AND part_count IS NOT NULL AND completed_at IS NULL ORDER BY created_at',[req.user.id]);
+ res.json({uploads:rows.rows});
+}));
+app.get('/api/media/:id', auth, asyncRoute(async (req,res) => {
+  const q=await findReadableMedia(uuidSchema.parse(req.params.id),req.user.id);
   if(!q.rowCount)return res.status(404).json({error:'Medya bulunamadı veya henüz hazır değil.'});
   const item=q.rows[0];
-  res.json({...item,downloadUrl:presignMediaUrl('GET',item.object_key,900)});
+  if(item.partCount){
+    const {object_key,...metadata}=item;
+    return res.json({...metadata,format:PART_FORMAT});
+  }
+  res.json({...item,downloadPath:'/api/media/'+req.params.id+'/content',downloadUrl:presignMediaUrl('GET',item.object_key,900)});
+}));
+app.get('/api/media/:id/content', auth, asyncRoute(async (req,res) => {
+  const q=await findReadableMedia(uuidSchema.parse(req.params.id),req.user.id);
+  if(!q.rowCount)return res.status(404).json({error:'Medya bulunamadı veya henüz hazır değil.'});
+  if(q.rows[0].partCount)return res.status(409).json({error:'Bu dosya için Naber’in yeni sürümü gerekir.'});
+  const abort=new AbortController();
+  res.once('close',()=>abort.abort());
+  const response=await fetch(presignMediaUrl('GET',q.rows[0].object_key,900),{signal:abort.signal});
+  if(!response.ok || !response.body){
+    await response.body?.cancel();
+    return res.status(502).json({error:'Medya depolamadan okunamadı.'});
+  }
+  res.setHeader('Content-Type','application/octet-stream');
+  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('Content-Disposition','attachment');
+  const length=response.headers.get('content-length');
+  if(length)res.setHeader('Content-Length',length);
+  try{await pipeline(Readable.fromWeb(response.body),res);}
+  catch(error){if(!res.destroyed)res.destroy(error);}
+}));
+app.get('/api/media/:id/parts/:index',auth,mediaPartLimiter,asyncRoute(async(req,res)=>{
+  const id=uuidSchema.parse(req.params.id),index=z.coerce.number().int().min(0).max(511).parse(req.params.index);
+  const q=await findReadableMedia(id,req.user.id);
+  if(!q.rowCount||!q.rows[0].partCount||index>=q.rows[0].partCount)return res.status(404).json({error:'Dosya parçası bulunamadı.'});
+  const media=q.rows[0];
+  const part=await db.query('SELECT cipher_bytes FROM media_parts WHERE media_id=$1 AND part_index=$2',[id,index]);
+  if(!part.rowCount)return res.status(404).json({error:'Dosya parçası bulunamadı.'});
+  const abort=new AbortController();res.once('close',()=>abort.abort());
+  const upstream=await fetch(presignMediaUrl('GET',mediaPartObjectKey(media,index),900),{signal:abort.signal});
+  const length=part.rows[0].cipher_bytes;
+  if(!upstream.ok||!upstream.body||Number(upstream.headers.get('content-length'))!==length){
+    await upstream.body?.cancel();return res.status(502).json({error:'Dosya parçası okunamadı veya eksik.'});
+  }
+  res.setHeader('Content-Type','application/octet-stream');res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Length',length);
+  try{await pipeline(Readable.fromWeb(upstream.body),res);}catch(error){if(!res.destroyed)res.destroy(error);}
 }));
 app.delete('/api/media/:id', auth, asyncRoute(async (req,res) => {
-  const q=await db.query('SELECT object_key FROM media_attachments WHERE id=$1 AND sender_id=$2',[req.params.id,req.user.id]);
-  if(!q.rowCount)return res.json({ok:true});
-  const deleted = await fetch(presignMediaUrl('DELETE', q.rows[0].object_key, 60), { method: 'DELETE' });
-  if (!deleted.ok && deleted.status !== 404) {
-    return res.status(502).json({ error: 'Medya depolamadan silinemedi.' });
-  }
-  await db.query('DELETE FROM media_attachments WHERE id=$1 AND sender_id=$2',[req.params.id,req.user.id]);
+  const id=uuidSchema.parse(req.params.id);
+  try{
+    await withOwnedMedia(id,req.user.id,async(client,media)=>{
+      if(req.query.pendingOnly==='1'&&(media.completed_at||!media.part_count))throw Object.assign(new Error('Yükleme artık beklemede değil.'),{status:409});
+      let keys=[media.object_key];
+      if(media.part_count){
+        const parts=await client.query('SELECT part_index FROM media_parts WHERE media_id=$1 ORDER BY part_index',[id]);
+        keys=parts.rows.map(p=>mediaPartObjectKey(media,p.part_index));
+        // A PUT may have reached storage immediately before a database/network failure.
+        if(!media.completed_at&&parts.rowCount<media.part_count)keys.push(mediaPartObjectKey(media,parts.rowCount));
+      }
+      for(let offset=0;offset<keys.length;offset+=8){
+        const results=await Promise.all(keys.slice(offset,offset+8).map(key=>fetch(presignMediaUrl('DELETE',key,60),{method:'DELETE'})));
+        if(results.some(r=>!r.ok&&r.status!==404))throw Object.assign(new Error('Medya depolamadan silinemedi.'),{status:502});
+      }
+      await client.query('DELETE FROM media_attachments WHERE id=$1 AND sender_id=$2',[id,req.user.id]);
+    });
+  }catch(error){if(error.status!==404)throw error;}
   res.json({ok:true});
 }));
 
@@ -545,6 +684,78 @@ app.post('/api/messages/:id/ack', auth, asyncRoute(async (req, res) => {
 }));
 
 
+
+const roomTables = {
+  groups: { room:'chat_groups', members:'group_members', key:'group_id', messages:'group_messages' },
+  topics: { room:'topics', members:'topic_members', key:'topic_id', messages:'topic_messages' }
+};
+const withRoomLock = async (mode, id, fn) => {
+  const tables=roomTables[mode], client=await db.connect();
+  try {
+    await client.query('BEGIN');
+    const room=await client.query(`SELECT created_by FROM ${tables.room} WHERE id=$1 FOR UPDATE`,[id]);
+    if(!room.rowCount)throw Object.assign(new Error('Sohbet bulunamadı.'),{status:404});
+    const result=await fn(client,tables,room.rows[0].created_by);
+    await client.query('COMMIT');
+    return result;
+  } catch(error) { await client.query('ROLLBACK'); throw error; }
+  finally {client.release();}
+};
+const requireRoomOwner = (actor, creator) => {
+  if(actor!==creator)throw Object.assign(new Error('Bu işlemi yalnızca sohbetin kurucusu yapabilir.'),{status:403});
+};
+for(const mode of ['groups','topics']){
+  app.post('/api/'+mode+'/:id/members',auth,asyncRoute(async(req,res)=>{
+    const id=uuidSchema.parse(req.params.id);
+    const {members}=z.object({members:z.array(usernameSchema).min(1).max(99)}).parse(req.body);
+    const names=[...new Set(members.map(x=>x.toLowerCase()).filter(x=>x!==req.user.username))];
+    if(!names.length)return res.status(400).json({error:'Eklenecek kullanıcı adı girin.'});
+    const result=await withRoomLock(mode,id,async(client,tables,creator)=>{
+      requireRoomOwner(req.user.id,creator);
+      const found=await client.query('SELECT id,username FROM users WHERE username=ANY($1::text[])',[names]);
+      if(found.rowCount!==names.length)throw Object.assign(new Error('Kullanıcılardan biri bulunamadı.'),{status:400});
+      const current=await client.query(`SELECT user_id FROM ${tables.members} WHERE ${tables.key}=$1`,[id]);
+      const ids=new Set(current.rows.map(x=>x.user_id));
+      const added=found.rows.filter(x=>!ids.has(x.id));
+      if(current.rowCount+added.length>100)throw Object.assign(new Error('En fazla 100 kişi eklenebilir.'),{status:400});
+      for(const member of added)await client.query(`INSERT INTO ${tables.members}(${tables.key},user_id) VALUES($1,$2)`,[id,member.id]);
+      const result=await client.query(`SELECT u.id,u.username,u.public_key AS "publicKey" FROM ${tables.members} m JOIN users u ON u.id=m.user_id WHERE m.${tables.key}=$1 ORDER BY m.joined_at`,[id]);
+      return {members:result.rows,added:added.map(x=>x.username)};
+    });
+    res.status(201).json(result);
+  }));
+  app.delete('/api/'+mode+'/:id/members/:userId',auth,asyncRoute(async(req,res)=>{
+    const id=uuidSchema.parse(req.params.id), userId=uuidSchema.parse(req.params.userId);
+    const result=await withRoomLock(mode,id,async(client,tables,creator)=>{
+      requireRoomOwner(req.user.id,creator);
+      if(userId===creator)throw Object.assign(new Error('Kurucu çıkarılamaz.'),{status:400});
+      await client.query(`DELETE FROM ${tables.members} WHERE ${tables.key}=$1 AND user_id=$2`,[id,userId]);
+      const rows=await client.query(`SELECT u.id,u.username,u.public_key AS "publicKey" FROM ${tables.members} m JOIN users u ON u.id=m.user_id WHERE m.${tables.key}=$1 ORDER BY m.joined_at`,[id]);
+      return {members:rows.rows};
+    });
+    res.json(result);
+  }));
+  app.delete('/api/'+mode+'/:id',auth,asyncRoute(async(req,res)=>{
+    const id=uuidSchema.parse(req.params.id);
+    await withRoomLock(mode,id,async(client,tables,creator)=>{
+      requireRoomOwner(req.user.id,creator);
+      // Room history and membership cascade; accounts and independently authorized media are untouched.
+      await client.query(`DELETE FROM ${tables.room} WHERE id=$1`,[id]);
+    });
+    res.json({ok:true});
+  }));
+}
+const saveRoomCiphertexts = (mode,id,actor,ciphertexts) => withRoomLock(mode,id,async(client,tables)=>{
+  const members=await client.query(`SELECT user_id FROM ${tables.members} WHERE ${tables.key}=$1`,[id]);
+  const allowed=new Set(members.rows.map(x=>x.user_id));
+  if(!allowed.has(actor))throw Object.assign(new Error('Bu sohbetin üyesi değilsiniz.'),{status:403});
+  if(Object.keys(ciphertexts).length!==allowed.size||Object.keys(ciphertexts).some(x=>!allowed.has(x)))
+    throw Object.assign(new Error('Üye listesi değişti; yeniden deneyin.'),{status:409});
+  const messageId=randomUUID();
+  const saved=await client.query(`INSERT INTO ${tables.messages}(id,${tables.key},sender_id,ciphertexts) VALUES($1,$2,$3,$4::jsonb) RETURNING created_at`,[messageId,id,actor,JSON.stringify(ciphertexts)]);
+  return {id:messageId,createdAt:saved.rows[0].created_at};
+});
+
 app.get('/api/groups', auth, asyncRoute(async (req, res) => {
   const q = await db.query(
     `SELECT g.id,g.name,g.created_at AS "createdAt",u.username AS "createdBy",
@@ -575,10 +786,10 @@ app.post('/api/groups', auth, asyncRoute(async (req, res) => {
   res.status(201).json({ id,name:data.name,members:found.rows.map(x=>x.username) });
 }));
 app.get('/api/groups/:id/members', auth, asyncRoute(async (req,res)=>{
- const membership=await db.query('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2',[req.params.id,req.user.id]);
+ const membership=await db.query('SELECT u.username AS creator FROM group_members m JOIN chat_groups r ON r.id=m.group_id JOIN users u ON u.id=r.created_by WHERE m.group_id=$1 AND m.user_id=$2',[req.params.id,req.user.id]);
  if(!membership.rowCount)return res.status(404).json({error:'Grup bulunamadı.'});
  const q=await db.query('SELECT u.id,u.username,u.public_key AS "publicKey" FROM group_members gm JOIN users u ON u.id=gm.user_id WHERE gm.group_id=$1 ORDER BY gm.joined_at',[req.params.id]);
- res.json({members:q.rows});
+ res.json({members:q.rows,createdBy:membership.rows[0].creator});
 }));
 app.get('/api/groups/:id/messages', auth, asyncRoute(async (req, res) => {
   const membership = await db.query('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2', [req.params.id,req.user.id]);
@@ -593,20 +804,15 @@ app.get('/api/groups/:id/messages', auth, asyncRoute(async (req, res) => {
 }));
 app.post('/api/groups/:id/messages', auth, asyncRoute(async (req, res) => {
   const data = z.object({ ciphertexts:z.record(z.string(), z.string().min(20).max(13000000)).refine(x=>Object.keys(x).length<=100) }).parse(req.body);
-  const members = await db.query('SELECT user_id FROM group_members WHERE group_id=$1', [req.params.id]);
-  if (!members.rowCount) return res.status(404).json({ error: 'Grup bulunamadı.' });
-  if (!members.rows.some(x=>x.user_id===req.user.id)) return res.status(403).json({ error: 'Bu grubun üyesi değilsiniz.' });
-  const allowed = new Set(members.rows.map(x=>x.user_id));
-  if (Object.keys(data.ciphertexts).length!==allowed.size || Object.keys(data.ciphertexts).some(x=>!allowed.has(x))) return res.status(400).json({ error: 'Her grup üyesi için ayrı şifreli mesaj gerekli.' });
-  const id=randomUUID();
-  const saved=await db.query('INSERT INTO group_messages(id,group_id,sender_id,ciphertexts) VALUES($1,$2,$3,$4::jsonb) RETURNING created_at',[id,req.params.id,req.user.id,JSON.stringify(data.ciphertexts)]);
+  const saved=await saveRoomCiphertexts('groups',uuidSchema.parse(req.params.id),req.user.id,data.ciphertexts);
+  const id=saved.id;
   for (const [userId,ciphertext] of Object.entries(data.ciphertexts)) {
     const socket=sockets.get(userId);
     if (socket?.readyState===WebSocket.OPEN) {
-      try { socket.send(JSON.stringify({type:'group_message',id,groupId:req.params.id,from:req.user.username,ciphertext,createdAt:saved.rows[0].created_at})); } catch {}
+      try { socket.send(JSON.stringify({type:'group_message',id,groupId:req.params.id,from:req.user.username,ciphertext,createdAt:saved.createdAt})); } catch {}
     }
   }
-  res.status(201).json({id,createdAt:saved.rows[0].created_at});
+  res.status(201).json({id,createdAt:saved.createdAt});
 }));
 // Topic-based conversations: each topic is a named case/event with its own E2E-encrypted thread.
 app.get('/api/topics', auth, asyncRoute(async (req,res)=>{
@@ -632,28 +838,10 @@ app.post('/api/topics', auth, asyncRoute(async (req,res)=>{
  res.status(201).json({id,title:data.title,members:found.rows.map(x=>x.username)});
 }));
 app.get('/api/topics/:id/members', auth, asyncRoute(async(req,res)=>{
- const membership=await db.query('SELECT 1 FROM topic_members WHERE topic_id=$1 AND user_id=$2',[req.params.id,req.user.id]);
+ const membership=await db.query('SELECT u.username AS creator FROM topic_members m JOIN topics r ON r.id=m.topic_id JOIN users u ON u.id=r.created_by WHERE m.topic_id=$1 AND m.user_id=$2',[req.params.id,req.user.id]);
  if(!membership.rowCount)return res.status(404).json({error:'Konu bulunamadı.'});
  const q=await db.query('SELECT u.id,u.username,u.public_key AS "publicKey" FROM topic_members tm JOIN users u ON u.id=tm.user_id WHERE tm.topic_id=$1 ORDER BY tm.joined_at',[req.params.id]);
- res.json({members:q.rows});
-}));
-app.post('/api/topics/:id/members', auth, asyncRoute(async(req,res)=>{
- const data=z.object({members:z.array(usernameSchema).min(1).max(99)}).parse(req.body);
- const topic=await db.query('SELECT created_by FROM topics WHERE id=$1',[req.params.id]);
- if(!topic.rowCount)return res.status(404).json({error:'Konu bulunamadı.'});
- if(topic.rows[0].created_by!==req.user.id)return res.status(403).json({error:'Konuya yalnızca konuyu oluşturan kişi katılımcı ekleyebilir.'});
- const names=[...new Set(data.members.map(x=>x.toLowerCase()).filter(x=>x!==req.user.username))];
- if(!names.length)return res.status(400).json({error:'Eklenecek yeni kullanıcı adı girin.'});
- const found=await db.query('SELECT id,username,public_key AS "publicKey" FROM users WHERE username=ANY($1::text[])',[names]);
- if(found.rowCount!==names.length)return res.status(400).json({error:'Katılımcılardan biri bulunamadı.'});
- const client=await db.connect();
- try{
-  await client.query('BEGIN');
-  for(const member of found.rows)await client.query('INSERT INTO topic_members(topic_id,user_id) VALUES($1,$2) ON CONFLICT(topic_id,user_id) DO NOTHING',[req.params.id,member.id]);
-  await client.query('COMMIT');
- }catch(error){await client.query('ROLLBACK');throw error}finally{client.release()}
- const members=await db.query('SELECT u.id,u.username,u.public_key AS "publicKey" FROM topic_members tm JOIN users u ON u.id=tm.user_id WHERE tm.topic_id=$1 ORDER BY tm.joined_at',[req.params.id]);
- res.status(201).json({members:members.rows,added:found.rows.map(x=>x.username)});
+ res.json({members:q.rows,createdBy:membership.rows[0].creator});
 }));
 app.get('/api/topics/:id/messages', auth, asyncRoute(async(req,res)=>{
  const membership=await db.query('SELECT 1 FROM topic_members WHERE topic_id=$1 AND user_id=$2',[req.params.id,req.user.id]);
@@ -667,14 +855,8 @@ app.get('/api/topics/:id/messages', auth, asyncRoute(async(req,res)=>{
 }));
 app.post('/api/topics/:id/messages', auth, asyncRoute(async(req,res)=>{
  const data=z.object({ciphertexts:z.record(z.string(), z.string().min(20).max(13000000))}).parse(req.body);
- const members=await db.query('SELECT user_id FROM topic_members WHERE topic_id=$1',[req.params.id]);
- if(!members.rowCount)return res.status(404).json({error:'Konu bulunamadı.'});
- if(!members.rows.some(x=>x.user_id===req.user.id))return res.status(403).json({error:'Bu konunun katılımcısı değilsiniz.'});
- const allowed=new Set(members.rows.map(x=>x.user_id));
- if(Object.keys(data.ciphertexts).length!==allowed.size||Object.keys(data.ciphertexts).some(x=>!allowed.has(x)))return res.status(400).json({error:'Her katılımcı için ayrı şifreli mesaj gerekli.'});
- const id=randomUUID();
- const saved=await db.query('INSERT INTO topic_messages(id,topic_id,sender_id,ciphertexts) VALUES($1,$2,$3,$4::jsonb) RETURNING created_at',[id,req.params.id,req.user.id,JSON.stringify(data.ciphertexts)]);
- res.status(201).json({id,createdAt:saved.rows[0].created_at});
+ const saved=await saveRoomCiphertexts('topics',uuidSchema.parse(req.params.id),req.user.id,data.ciphertexts);
+ res.status(201).json(saved);
 }));
 
 app.get('/api/statuses', auth, asyncRoute(async (req, res) => {
@@ -711,8 +893,9 @@ app.delete('/api/statuses/:id', auth, asyncRoute(async (req, res) => {
   res.json({ok:true});
 }));
 
-// NOVA Keşfet: public-feed posts with independent like and eye-support toggles.
+// Naber Keşfet: public-feed posts with independent like and eye-support toggles.
 app.get('/api/discover/posts', auth, asyncRoute(async(req,res)=>{
+ const filter=z.object({q:z.string().trim().max(120).default(''),author:usernameSchema.optional(),id:uuidSchema.optional(),offset:z.coerce.number().int().min(0).max(10000).default(0)}).parse(req.query);
  const q=await db.query(`
   SELECT p.id,p.caption,p.media_data AS "mediaData",p.media_type AS "mediaType",ma.id AS "storedMediaId",ma.object_key AS "storedObjectKey",
          p.created_at AS "createdAt",u.username AS author,
@@ -722,16 +905,33 @@ app.get('/api/discover/posts', auth, asyncRoute(async(req,res)=>{
          EXISTS(SELECT 1 FROM discover_likes l WHERE l.post_id=p.id AND l.user_id=$1) AS "liked",
          EXISTS(SELECT 1 FROM discover_boosts b WHERE b.post_id=p.id AND b.user_id=$1) AS "boosted"
   FROM discover_posts p JOIN users u ON u.id=p.author_id LEFT JOIN media_attachments ma ON p.media_data='media:'||ma.id::text AND ma.is_public=true AND ma.completed_at IS NOT NULL
+  WHERE ($2='' OR strpos(lower(p.caption),lower($2))>0 OR strpos(lower(u.username),lower($2))>0) AND ($3='' OR u.username=$3) AND ($5::uuid IS NULL OR p.id=$5::uuid)
   ORDER BY ((SELECT count(*) FROM discover_boosts b WHERE b.post_id=p.id)*3 +
             (SELECT count(*) FROM discover_likes l WHERE l.post_id=p.id)) DESC,
-           p.created_at DESC LIMIT 100`,[req.user.id]);
+           p.created_at DESC,p.id DESC LIMIT 100 OFFSET $4`,[req.user.id,filter.q.replace(/^@/,''),filter.author?.toLowerCase()||'',filter.offset,filter.id||null]);
  const ids=q.rows.map(x=>x.id);
  let comments=[];
  if(ids.length) comments=(await db.query(`
   SELECT c.id,c.post_id AS "postId",c.body,u.username AS author,c.created_at AS "createdAt"
   FROM discover_comments c JOIN users u ON u.id=c.user_id
   WHERE c.post_id=ANY($1::uuid[]) ORDER BY c.created_at ASC`,[ids])).rows;
- res.json({posts:q.rows.map(p=>({...p,mediaData:p.storedObjectKey?presignMediaUrl('GET',p.storedObjectKey,900):p.mediaData,comments:comments.filter(c=>c.postId===p.id)}))});
+ res.json({posts:q.rows.map(p=>{const {storedObjectKey,...post}=p;return {...post,mediaPath:storedObjectKey?'/api/discover/posts/'+p.id+'/media':null,mediaData:storedObjectKey?presignMediaUrl('GET',storedObjectKey,900):p.mediaData,comments:comments.filter(c=>c.postId===p.id)}})});
+}));
+app.get('/api/discover/posts/:id/media',auth,asyncRoute(async(req,res)=>{
+ const q=await db.query(`SELECT ma.object_key,ma.mime_type FROM discover_posts p JOIN media_attachments ma ON p.media_data='media:'||ma.id::text WHERE p.id=$1 AND ma.is_public=true AND ma.completed_at IS NOT NULL AND ma.media_type=p.media_type`,[uuidSchema.parse(req.params.id)]);
+ if(!q.rowCount)return res.status(404).json({error:'Paylaşım bulunamadı.'});
+ const range=req.headers.range;
+ if(range&&!/^bytes=(?:[0-9]+-[0-9]*|-[0-9]+)$/.test(range))return res.status(416).end();
+ const abort=new AbortController();res.once('close',()=>abort.abort());
+ const upstream=await fetch(presignMediaUrl('GET',q.rows[0].object_key,900),{signal:abort.signal,headers:range?{Range:range}:{}});
+ if(upstream.status===416){await upstream.body?.cancel();const contentRange=upstream.headers.get('content-range');if(contentRange)res.setHeader('Content-Range',contentRange);return res.status(416).end();}
+ if(!upstream.ok||!upstream.body){await upstream.body?.cancel();return res.status(502).json({error:'Paylaşım medyası okunamadı.'});}
+ res.status(upstream.status);
+ res.setHeader('Content-Type',q.rows[0].mime_type);
+ res.setHeader('Cache-Control','private, no-store');
+ for(const header of ['content-length','content-range','accept-ranges']){const value=upstream.headers.get(header);if(value)res.setHeader(header,value);}
+ try{await pipeline(Readable.fromWeb(upstream.body),res);}catch(error){if(!res.destroyed)res.destroy(error);}
+
 }));
 app.post('/api/discover/posts', auth, asyncRoute(async(req,res)=>{
  const data=z.object({
@@ -776,11 +976,11 @@ app.post('/api/discover/posts/:id/comments', auth, asyncRoute(async(req,res)=>{
 app.get('/u/:username', asyncRoute(async (req, res) => {
   const username = usernameSchema.parse(req.params.username).toLowerCase();
   const q = await db.query('SELECT username FROM users WHERE username=$1', [username]);
-  if (!q.rowCount) return res.status(404).type('html').send('<!doctype html><meta charset=\"utf-8\"><title>NOVA</title><h1>Kullanıcı bulunamadı</h1>');
+  if (!q.rowCount) return res.status(404).type('html').send('<!doctype html><meta charset=\"utf-8\"><title>Naber</title><h1>Kullanıcı bulunamadı</h1>');
   const safeName = q.rows[0].username;
-  const deepLink = `nova://user/${encodeURIComponent(safeName)}`;
+  const deepLink = `naber://user/${encodeURIComponent(safeName)}`;
   res.set('Cache-Control', 'no-store');
-  res.type('html').send(`<!doctype html><html lang=\"tr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>NOVA — @${safeName}</title><style>body{font:16px system-ui;background:#f5f6fa;color:#202438;display:grid;place-items:center;min-height:90vh;margin:0}.card{background:white;padding:28px;border-radius:18px;max-width:360px;text-align:center}a{display:inline-block;background:#5268ee;color:white;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:700}</style></head><body><main class=\"card\"><h1>NOVA</h1><p><b>@${safeName}</b> ile sohbet başlat</p><a href=\"${deepLink}\">NOVA uygulamasında aç</a><p>Uygulama yüklü değilse önce NOVA'yı yükleyin.</p></main><script>setTimeout(()=>{location.href=${JSON.stringify(deepLink)}},350)</script></body></html>`);
+  res.type('html').send(`<!doctype html><html lang=\"tr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>Naber — @${safeName}</title><style>body{font:16px system-ui;background:#f5f6fa;color:#202438;display:grid;place-items:center;min-height:90vh;margin:0}.card{background:white;padding:28px;border-radius:18px;max-width:360px;text-align:center}a{display:inline-block;background:#5268ee;color:white;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:700}</style></head><body><main class=\"card\"><h1 aria-label=\"Naber\">NBR</h1><p><b>@${safeName}</b> ile sohbet başlat</p><a href=\"${deepLink}\">Naber uygulamasında aç</a><p>Uygulama yüklü değilse önce Naber’i yükleyin.</p></main><script>setTimeout(()=>{location.href=${JSON.stringify(deepLink)}},350)</script></body></html>`);
 }));
 
 app.use((error, _req, res, _next) => {
@@ -791,7 +991,7 @@ app.use((error, _req, res, _next) => {
 });
 
 await init();
-const server = app.listen(PORT, () => console.log(`NOVA API ${PORT} portunda çalışıyor.`));
+const server = app.listen(PORT, () => console.log(`Naber API ${PORT} portunda çalışıyor.`));
 const wss = new WebSocketServer({ noServer: true });
 server.on('upgrade', async (req, socket, head) => {
   try {

@@ -1,6 +1,6 @@
-# NOVA Messenger — iOS / Android MVP
+# Naber — iOS / Android MVP
 
-NOVA; telefon numarası ve e-posta olmadan, kullanıcı adı ve parola ile çalışan bir mesajlaşma MVP'sidir. Mobil istemci Expo / React Native, sunucu Node.js / Express / WebSocket ve PostgreSQL kullanır.
+Naber, telefon numarası ve e-posta olmadan, kullanıcı adı ve parola ile çalışan bir mesajlaşma MVP'sidir. Mobil istemci Expo / React Native, sunucu Node.js / Express / WebSocket ve PostgreSQL kullanır.
 
 ## Bu pakette bulunanlar
 
@@ -12,11 +12,11 @@ NOVA; telefon numarası ve e-posta olmadan, kullanıcı adı ve parola ile çal�
 - Çevrimdışı mesajların PostgreSQL'de bekletilmesi ve alıcı teslim onayı verene kadar saklanması
 - Sohbet geçmişinin cihazda şifreli saklanması
 - Oturum ve özel anahtarın iOS Keychain / Android Keystore kullanan SecureStore'da saklanması
-- Kullanıcı profili paylaşım bağlantısı ve `nova://` deep link desteği
+- Kullanıcı profili paylaşım bağlantısı ve `naber://` deep link desteği
 
 ## 1. Sunucuyu Railway'e kurma
 
-1. ZIP'i açıp içindeki `nova_work` klasörünün içeriğini GitHub deposuna yükleyin.
+1. ZIP'i açıp içindeki `naber_work` klasörünün içeriğini GitHub deposuna yükleyin.
 2. Railway'de bu depodan bir servis oluşturun.
 3. Servisin **Root Directory** alanını `/server` olarak ayarlayın.
 4. Aynı Railway projesine PostgreSQL veritabanı ekleyin.
@@ -30,7 +30,7 @@ Sunucu değişkenleri için `server/.env.example` dosyasını referans alın. Uy
 
 `mobile/.env.example` dosyasını `.env` adıyla kopyalayın ve iki değişkeni gerçek Railway adresiyle doldurun:
 
-- `EXPO_PUBLIC_API_URL`: `/api` eklenmemiş sunucu adresi; ör. `https://nova-api.up.railway.app`
+- `EXPO_PUBLIC_API_URL`: `/api` eklenmemiş sunucu adresi; ör. `https://naber-messenger-production-1bf435c7.up.railway.app`
 - `EXPO_PUBLIC_APP_LINK_BASE`: profil bağlantılarının kullanılacağı aynı HTTPS adresi
 
 Ardından `mobile` klasöründe:

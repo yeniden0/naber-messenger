@@ -1,13 +1,16 @@
 {
   "expo": {
-    "name": "NOVA Messenger",
-    "slug": "nova-messenger",
-    "scheme": "nova",
+    "name": "Naber",
+    "icon": "./mobile/assets/nbr-icon.png",
+    "slug": "naber-messenger",
+    "scheme": "naber",
     "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "plugins": ["expo-router", "expo-secure-store"],
-    "ios": { "bundleIdentifier": "com.nova.messenger", "supportsTablet": true },
-    "android": { "package": "com.nova.messenger" }
+    "ios": { "bundleIdentifier": "com.nabermessenger.ios", "supportsTablet": true },
+    "android": { "package": "com.naber.messenger" },
+    "owner": "mesutmfs-team",
+    "extra": { "eas": { "projectId": "0a88da32-cd74-4424-8731-3c32bc7dcbcd" } }
   }
 }

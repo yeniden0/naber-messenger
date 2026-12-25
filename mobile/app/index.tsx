@@ -1,16 +1,25 @@
 import { NativeCallVideo, useNativeCalls } from '../lib/calls';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, AppState, BackHandler, Image, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder } from 'expo-audio';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Sharing from 'expo-sharing';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
+import { DiscoverScreen } from '../lib/discover';
 import * as FileSystem from 'expo-file-system/legacy';
+import { File as NativeFile } from 'expo-file-system';
+import { fetch as expoFetch } from 'expo/fetch';
+import { PART_BYTES,DOCUMENT_MAX_BYTES,PART_FORMAT,AUTH_BYTES,partCount,partLength,partNonce,checkManifest } from '../lib/media-parts.mjs';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { Image as ImageCompressor, Video as VideoCompressor } from 'react-native-compressor';
 import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import sodium from 'libsodium-wrappers';
+import sodium from '../lib/sodium';
+import { getRandomValues } from 'expo-crypto';
+import { gcm } from '@noble/ciphers/aes';
+import { pbkdf2Async } from '@noble/hashes/pbkdf2';
+import { sha256 } from '@noble/hashes/sha256';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 const API = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '');
@@ -19,10 +28,11 @@ const APP_LINK_BASE = (process.env.EXPO_PUBLIC_APP_LINK_BASE || API).replace(/\/
 type User = { id: string; username: string; publicKey: string };
 type ChatMessage = { id: string; text: string; mine: boolean; createdAt?: string };
 
-type Room = { id: string; name?: string; title?: string; memberCount: number; createdAt?: string };
+type Room = { id: string; name?: string; title?: string; memberCount: number; createdAt?: string; createdBy?: string };
 type RoomMember = { id: string; username: string; publicKey: string };
-type RoomMode = 'direct' | 'groups' | 'topics';
+type RoomMode = 'direct' | 'groups' | 'topics' | 'discover';
 type MediaKind = 'image' | 'video' | 'audio' | 'document';
+type MediaQuality = 'standard' | 'hd';
 type MediaSource = { uri: string; name: string; mime: string; duration?: number };
 
 function NativeAudio({ uri }: { uri: string }) {
@@ -41,10 +51,20 @@ function NativeAudio({ uri }: { uri: string }) {
   );
 }
 
-function MediaMessage({ item, uri }: { item: ChatMessage; uri?: string }) {
+function MediaMessage({ item, uri, onDownload, downloading, downloadProgress, onCancel }: { item: ChatMessage; uri?: string; onDownload?:()=>void; downloading?:boolean; downloadProgress?:number; onCancel?:()=>void }) {
   let payload;
   try { payload = JSON.parse(item.text); } catch {}
+  const locationMatch = item.text.match(/^📍 Konumum: (https:\/\/maps\.google\.com\/\?q=(-?[0-9]+(?:\.[0-9]+)?),(-?[0-9]+(?:\.[0-9]+)?))$/);
+  if (locationMatch && Math.abs(Number(locationMatch[2]))<=90 && Math.abs(Number(locationMatch[3]))<=180) return (
+    <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(locationMatch[1]).catch(()=>Alert.alert('Harita açılamadı'))}>
+      <Text style={s.messageText}>📍 Konum paylaşıldı</Text><Text style={s.link}>Haritada aç</Text>
+    </Pressable>
+  );
   if (!payload?.mediaId) return <Text style={s.messageText}>{item.text}</Text>;
+  if (!uri && payload.format===PART_FORMAT) return <Pressable accessibilityRole="button" onPress={downloading?onCancel:onDownload}>
+    <Text style={s.messageText}>{typeof payload.name==='string'?payload.name:'Büyük dosya'}</Text>
+    <Text style={s.link}>{downloading?'%'+(downloadProgress||0)+' · İptal et':'İndir · '+(Number(payload.size)/1024/1024).toFixed(1)+' MB'}</Text>
+  </Pressable>;
   if (!uri) return <Text style={s.messageText}>Dosya indiriliyor…</Text>;
   if (payload.type === 'image') return <Image source={{uri}} style={{width:250,height:220,borderRadius:12}} resizeMode="contain" />;
   if (payload.type === 'video') return <NativeVideo uri={uri} />;
@@ -70,8 +90,24 @@ function NativeVideo({ uri }: { uri: string }) {
 const b64 = (bytes: Uint8Array) => sodium.to_base64(bytes, sodium.base64_variants.URLSAFE_NO_PADDING);
 const unb64 = (value: string) => sodium.from_base64(value, sodium.base64_variants.URLSAFE_NO_PADDING);
 
+async function waitForAuthCrypto() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      sodium.ready,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Güvenli oturum başlatılamadı. Uygulamayı kapatıp yeniden aç.')), 10000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default function Home() {
   const [screen, setScreen] = useState<'login'|'register'|'recover'>('login');
+  const [authBusy, setAuthBusy] = useState(false);
+  const authInFlight = useRef(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [recoveryKeyInput, setRecoveryKeyInput] = useState('');
@@ -81,14 +117,26 @@ export default function Home() {
   const [me, setMe] = useState<User|null>(null);
   const [privateKey, setPrivateKey] = useState('');
   const [target, setTarget] = useState('');
+  const [recentPeers, setRecentPeers] = useState<string[]>([]);
+  const recentPeersRef = useRef<string[]>([]);
+  const recentOwnerRef = useRef('');
   const [pendingDeepLink, setPendingDeepLink] = useState('');
   const [peer, setPeer] = useState<User|null>(null);
   const [draft, setDraft] = useState('');
+  const directDrafts = useRef<Record<string, string>>({});
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [mediaUris, setMediaUris] = useState<Record<string, string>>({});
+  const mediaDownloads=useRef(new Set<string>());
+  const cancelledDownloads=useRef(new Set<string>());
+  const [downloadProgress,setDownloadProgress]=useState<Record<string,number>>({});
+  const [downloadingIds,setDownloadingIds]=useState<Record<string,boolean>>({});
+  const [mediaProgress,setMediaProgress]=useState<number|null>(null);
+  const mediaCancelled=useRef(false);
   const [mediaBusy, setMediaBusy] = useState(false);
   const [recordingVoice, setRecordingVoice] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
+  const [locationBusy,setLocationBusy]=useState(false);
+  const locationInFlight=useRef(false);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const audioSession = useRef('');
   const voiceAction = useRef<((send: boolean) => Promise<void>) | null>(null);
@@ -104,7 +152,9 @@ export default function Home() {
   const [roomName, setRoomName] = useState('');
   const [memberNames, setMemberNames] = useState('');
   const [roomDraft, setRoomDraft] = useState('');
+  const roomDrafts = useRef<Record<string, string>>({});
   const [roomBusy, setRoomBusy] = useState(false);
+  const [roomSettings, setRoomSettings] = useState(false);
 
   const wsRef = useRef<WebSocket|null>(null);
   const { call, start: startCall, accept: acceptCall, handle: handleCallSignal, finish: endCall, toggle: toggleCallTrack } = useNativeCalls(wsRef);
@@ -115,6 +165,35 @@ export default function Home() {
   const busyRef = useRef(false);
 
   const roomRef = useRef<{ mode: 'groups'|'topics'; id: string } | null>(null);
+
+  const rememberPeer = useCallback((other: string) => {
+    const owner = meRef.current?.username;
+    if (!owner || owner === other) return;
+    if (recentOwnerRef.current !== owner) { recentOwnerRef.current = owner; recentPeersRef.current = []; }
+    const next = [other, ...recentPeersRef.current.filter(name => name !== other)].slice(0, 200);
+    recentPeersRef.current = next;
+    setRecentPeers(next);
+    void AsyncStorage.setItem('naber_recent_peers_' + owner, JSON.stringify(next)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const owner = me?.username || '';
+    if (recentOwnerRef.current !== owner) {
+      recentOwnerRef.current = owner;
+      recentPeersRef.current = [];
+      setRecentPeers([]);
+    }
+    if (!owner) return;
+    void AsyncStorage.getItem('naber_recent_peers_' + owner).then(raw => {
+      if (recentOwnerRef.current !== owner || !raw) return;
+      const value: unknown = JSON.parse(raw);
+      if (!Array.isArray(value)) return;
+      const saved = value.filter((item): item is string => typeof item === 'string' && item !== owner);
+      const merged = [...new Set([...recentPeersRef.current, ...saved])].slice(0, 200);
+      recentPeersRef.current = merged;
+      setRecentPeers(merged);
+    }).catch(() => {});
+  }, [me?.username]);
 
   const api = useCallback(async (path: string, body?: unknown, method = 'POST', authToken = tokenRef.current) => {
     if (!API) throw new Error('Sunucu adresi ayarlanmamış. EXPO_PUBLIC_API_URL gerekli.');
@@ -133,16 +212,64 @@ export default function Home() {
     return data;
   }, []);
 
-  const loadNativeMedia = useCallback(async (item: ChatMessage) => {
+  const loadNativeMedia = useCallback(async (item: ChatMessage, manual=false) => {
+    const sessionToken = tokenRef.current;
+    const owner = meRef.current?.id;
+    if (!sessionToken || !owner) return;
+    let encryptedPath: string | undefined;
+    let partialPath:string|undefined;
+    let downloading=false;
+    const downloadKey=owner+':'+item.id;
     try {
       const payload = JSON.parse(item.text);
-      if (!['image','video','audio','document'].includes(payload?.type) || !payload.mediaId || !payload.key || !payload.nonce || mediaUris[item.id]) return;
-      const metadata = await api('/api/media/' + encodeURIComponent(payload.mediaId), undefined, 'GET');
-      const encryptedPath = (FileSystem.cacheDirectory || '') + 'nova-' + payload.mediaId + '.enc';
-      const downloaded = await FileSystem.downloadAsync(metadata.downloadUrl, encryptedPath);
+      if (!['image','video','audio','document'].includes(payload?.type) || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(payload.mediaId||'') || !payload.key || !payload.nonce || mediaUris[item.id] || mediaDownloads.current.has(downloadKey)) return;
+      if(payload.format===PART_FORMAT&&!manual)return;
+      if(payload.format===PART_FORMAT&&mediaDownloads.current.size>0){Alert.alert('Naber','Önce açık indirme işleminin bitmesini bekleyin.');return;}
+      mediaDownloads.current.add(downloadKey);cancelledDownloads.current.delete(downloadKey);downloading=true;setDownloadProgress(previous=>({...previous,[item.id]:0}));setDownloadingIds(previous=>({...previous,[item.id]:true}));
+      const metadata = await api('/api/media/' + encodeURIComponent(payload.mediaId), undefined, 'GET', sessionToken);
+      if (tokenRef.current !== sessionToken) return;
+      if(payload.format===PART_FORMAT){
+        checkManifest(payload,metadata);
+        const key=unb64(payload.key),prefix=unb64(payload.nonce);
+        if(key.length!==sodium.crypto_secretbox_KEYBYTES||prefix.length!==16)throw Error('Dosya anahtarı geçersiz.');
+        if(await FileSystem.getFreeDiskStorageAsync()<payload.size+PART_BYTES*2)throw Error('Dosyayı indirmek için yeterli boş alan yok.');
+        const ext=typeof payload.name==='string'?payload.name.match(/\.[a-z0-9]{1,10}$/i)?.[0]:undefined;
+        partialPath=(FileSystem.cacheDirectory||'')+'naber-'+owner+'-'+payload.mediaId+'-partial'+(ext||'.bin');
+        const destination=new NativeFile(partialPath);destination.create({overwrite:true});
+        const handle=destination.open();
+        try{
+          for(let index=0;index<payload.partCount;index++){
+            if(tokenRef.current!==sessionToken||cancelledDownloads.current.has(downloadKey))throw Error('İndirme iptal edildi.');
+            const expected=partLength(payload.size,index);
+            const response=await expoFetch(API+'/api/media/'+encodeURIComponent(payload.mediaId)+'/parts/'+index,{headers:{Authorization:'Bearer '+sessionToken}});
+            if(!response.ok||Number(response.headers.get('content-length'))!==expected+AUTH_BYTES)throw Error('Dosya parçası eksik.');
+            const encrypted=new Uint8Array(await response.arrayBuffer());
+            if(encrypted.length!==expected+AUTH_BYTES)throw Error('Dosya parçası eksik.');
+            const clear=sodium.crypto_secretbox_open_easy(encrypted,partNonce(prefix,index),key);
+            if(!clear||clear.length!==expected)throw Error('Dosya parçası doğrulanamadı.');
+            if(tokenRef.current!==sessionToken||cancelledDownloads.current.has(downloadKey))throw Error('İndirme iptal edildi.');
+            handle.writeBytes(clear);
+            setDownloadProgress(previous=>({...previous,[item.id]:Math.round((index+1)*100/payload.partCount)}));
+          }
+        }finally{handle.close();}
+        if(destination.size!==payload.size)throw Error('Dosya bütünlüğü doğrulanamadı.');
+        if(tokenRef.current!==sessionToken)throw Error('Oturum değişti.');
+        // The file becomes visible to the user only after every chunk is authenticated.
+        const path=(FileSystem.cacheDirectory||'')+'naber-'+owner+'-'+payload.mediaId+(ext||'.bin');
+        await FileSystem.deleteAsync(path,{idempotent:true});
+        await FileSystem.moveAsync({from:partialPath,to:path});partialPath=undefined;
+        if(tokenRef.current===sessionToken)setMediaUris(previous=>({...previous,[item.id]:path}));
+        else await FileSystem.deleteAsync(path,{idempotent:true});
+        return;
+      }
+      encryptedPath = (FileSystem.cacheDirectory || '') + 'naber-' + owner + '-' + payload.mediaId + '.enc';
+      const expectedPath = '/api/media/' + encodeURIComponent(payload.mediaId) + '/content';
+      const useRelay = metadata.downloadPath === expectedPath;
+      const downloaded = await FileSystem.downloadAsync(useRelay ? API + expectedPath : metadata.downloadUrl, encryptedPath,
+        useRelay ? { headers: { Authorization: 'Bearer ' + sessionToken } } : undefined);
       if (downloaded.status !== 200) throw new Error('Medya dosyası indirilemedi.');
       const encryptedBase64 = await FileSystem.readAsStringAsync(encryptedPath, { encoding: FileSystem.EncodingType.Base64 });
-      await FileSystem.deleteAsync(encryptedPath, { idempotent: true });
+      if (tokenRef.current !== sessionToken) return;
       const encrypted = sodium.from_base64(encryptedBase64, sodium.base64_variants.ORIGINAL);
       const clear = sodium.crypto_secretbox_open_easy(encrypted, unb64(payload.nonce), unb64(payload.key));
       if (!clear) throw new Error('Medya şifresi doğrulanamadı.');
@@ -151,11 +278,17 @@ export default function Home() {
         : payload.type === 'audio' ? ({ 'audio/webm': '.webm', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/wav': '.wav' }[metadata.mimeType as string] || '.m4a')
         : payload.type === 'video' ? (metadata.mimeType === 'video/webm' ? '.webm' : '.mp4')
         : metadata.mimeType === 'image/png' ? '.png' : '.jpg';
-      const localPath = (FileSystem.cacheDirectory || '') + 'nova-' + payload.mediaId + extension;
+      const localPath = (FileSystem.cacheDirectory || '') + 'naber-' + owner + '-' + payload.mediaId + extension;
       await FileSystem.writeAsStringAsync(localPath, sodium.to_base64(clear, sodium.base64_variants.ORIGINAL), { encoding: FileSystem.EncodingType.Base64 });
-      setMediaUris(previous => ({ ...previous, [item.id]: localPath }));
+      if (tokenRef.current === sessionToken) setMediaUris(previous => ({ ...previous, [item.id]: localPath }));
+      else await FileSystem.deleteAsync(localPath, { idempotent: true });
     } catch (error: any) {
-      console.warn('NOVA media download:', error?.message || error);
+      console.warn('Naber media download:', error?.message || error);
+      if(manual&&tokenRef.current===sessionToken)Alert.alert('Dosya indirilemedi',error?.message||'İndirme başarısız.');
+    } finally {
+      if (encryptedPath) await FileSystem.deleteAsync(encryptedPath, { idempotent: true }).catch(() => {});
+      if(partialPath)await FileSystem.deleteAsync(partialPath,{idempotent:true}).catch(()=>{});
+      if(downloading){mediaDownloads.current.delete(downloadKey);cancelledDownloads.current.delete(downloadKey);if(tokenRef.current===sessionToken)setDownloadingIds(previous=>({...previous,[item.id]:false}));}
     }
   }, [api, mediaUris]);
 
@@ -163,15 +296,18 @@ export default function Home() {
     currentPeer: peerRef.current, current: meRef.current, active: roomRef.current, sessionToken: tokenRef.current
   });
 
-  const sendMedia = async (kind: MediaKind, source?: MediaSource, target = captureMediaTarget()) => {
+  const sendMedia = async (kind: MediaKind, source?: MediaSource, target = captureMediaTarget(), quality: MediaQuality = 'hd') => {
     const { currentPeer, current, active, sessionToken } = target;
-    if ((!currentPeer && !active) || !current) { Alert.alert('NOVA', 'Önce bir sohbet açın.'); return; }
+    if ((!currentPeer && !active) || !current) { Alert.alert('Naber', 'Önce bir sohbet açın.'); return; }
     if (mediaInFlight.current) return;
     mediaInFlight.current = true;
     setMediaBusy(true);
     let encryptedPath: string | undefined;
     let mediaId: string | undefined;
     let completed = false;
+    let messageRequested=false;
+    let copiedDocumentUri:string|undefined;
+    mediaCancelled.current=false;setMediaProgress(null);
     const mediaApi = (path: string, body?: unknown, method = 'POST') => api(path, body, method, sessionToken);
     try {
       await sodium.ready;
@@ -181,23 +317,24 @@ export default function Home() {
         if (result.canceled) return;
         const asset = result.assets[0];
         selected = { uri: asset.uri, name: asset.name, mime: 'application/octet-stream' };
+        if(asset.uri.startsWith(FileSystem.cacheDirectory||'__never__'))copiedDocumentUri=asset.uri;
       } else if (kind === 'image' || kind === 'video') {
         const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (!permission.granted) throw new Error('Fotoğraf ve video erişim izni verilmedi.');
         const result = await ImagePicker.launchImageLibraryAsync({
           mediaTypes: kind === 'image' ? ['images'] : ['videos'],
-          quality: 0.75,
-          videoQuality: ImagePicker.UIImagePickerControllerQualityType.Medium,
+          quality: 1,
+          videoQuality: ImagePicker.UIImagePickerControllerQualityType.High,
           exif: false
         });
         if (result.canceled || !result.assets.length) return;
         const asset = result.assets[0];
         const extension = kind === 'video' ? '.mp4' : '.jpg';
         const uri = kind === 'video'
-          ? await VideoCompressor.compress(asset.uri, { compressionMethod: 'auto', preserveMetadata: false }, () => {})
-          : await ImageCompressor.compress(asset.uri, { compressionMethod: 'auto', maxWidth: 2560, maxHeight: 2560, quality: 0.85 });
+          ? await VideoCompressor.compress(asset.uri, { compressionMethod: 'manual', maxSize: quality==='hd'?1280:854, bitrate: quality==='hd'?4000000:1800000, preserveMetadata: false }, () => {})
+          : await ImageCompressor.compress(asset.uri, { compressionMethod: 'manual', maxWidth: quality==='hd'?4096:1600, maxHeight:quality==='hd'?4096:1600, quality:quality==='hd'?0.9:0.75, output:'jpg' });
         selected = {
-          uri, name: (asset.fileName || 'nova').replace(/\.[^.]+$/, '') + extension,
+          uri, name: (asset.fileName || 'naber').replace(/\.[^.]+$/, '') + extension,
           mime: kind === 'video' ? 'video/mp4' : 'image/jpeg',
           duration: asset.duration ? asset.duration / 1000 : undefined
         };
@@ -207,44 +344,85 @@ export default function Home() {
       const { uri: uploadUri, name: fileName, mime: mimeType, duration } = selected;
       const fileInfo = await FileSystem.getInfoAsync(uploadUri);
       const size = fileInfo.exists ? fileInfo.size : 0;
-      const maxMB = kind === 'video' || kind === 'document' ? 100 : 25;
-      if (!size || size > maxMB * 1024 * 1024) throw new Error(`Dosya boş veya ${maxMB} MB sınırını aşıyor.`);
+      const maxMB = kind === 'document' ? 2048 : kind === 'video' ? 100 : 25;
+      const maxBytes=kind==='document'?DOCUMENT_MAX_BYTES:maxMB*1024*1024;
+      if (!size || size > maxBytes) throw new Error(`Dosya boş veya ${maxMB} MB sınırını aşıyor.`);
+      const chunked=kind==='document'&&size>100*1024*1024;
       const initialized = await mediaApi('/api/media/init', {
         ...(active ? (active.mode === 'groups' ? { groupId: active.id } : { topicId: active.id }) : { to: currentPeer!.username }),
         fileName,
         mimeType,
         mediaType: kind,
         sizeBytes: size,
+        ...(chunked?{format:PART_FORMAT}:{}),
         ...(duration ? { durationSeconds: duration } : {})
       });
       mediaId = initialized.id;
+      const key = sodium.randombytes_buf(sodium.crypto_secretbox_KEYBYTES);
+      const nonce = sodium.randombytes_buf(chunked?16:sodium.crypto_secretbox_NONCEBYTES);
+      if(chunked){
+        setMediaProgress(0);
+        if(initialized.format!==PART_FORMAT||initialized.partBytes!==PART_BYTES||initialized.partCount!==partCount(size))throw Error('Sunucu büyük dosya aktarımını desteklemiyor.');
+        const input=new NativeFile(uploadUri).open();
+        encryptedPath=(FileSystem.cacheDirectory||'')+'naber-upload-'+initialized.id+'.part';
+        const temporary=new NativeFile(encryptedPath);
+        try{
+          for(let index=0;index<initialized.partCount;index++){
+            if(tokenRef.current!==sessionToken||mediaCancelled.current)throw Error('Aktarım iptal edildi.');
+            const expected=partLength(size,index),clear=input.readBytes(expected);
+            if(clear.length!==expected)throw Error('Dosya okunamadı veya değişti.');
+            const encrypted=sodium.crypto_secretbox_easy(clear,partNonce(nonce,index),key);
+            temporary.create({overwrite:true});temporary.write(encrypted);
+            let uploaded=false;
+            for(let attempt=0;attempt<2&&!uploaded;attempt++){
+              try{
+                const response=await FileSystem.uploadAsync(API+'/api/media/'+initialized.id+'/parts/'+index,encryptedPath,{httpMethod:'PUT',uploadType:FileSystem.FileSystemUploadType.BINARY_CONTENT,headers:{Authorization:'Bearer '+sessionToken,'Content-Type':'application/octet-stream'}});
+                if(response.status<200||response.status>=300){const error=Object.assign(new Error('Parça yüklenemedi ('+response.status+').'),{status:response.status});throw error;}
+                uploaded=true;
+              }catch(error:any){if(attempt===1||(error.status&&error.status<500)||tokenRef.current!==sessionToken||mediaCancelled.current)throw error;}
+            }
+            setMediaProgress(Math.round((index+1)*100/initialized.partCount));
+          }
+        }finally{input.close();}
+      }else{
       const sourceBase64 = await FileSystem.readAsStringAsync(uploadUri, { encoding: FileSystem.EncodingType.Base64 });
       const sourceBytes = sodium.from_base64(sourceBase64, sodium.base64_variants.ORIGINAL);
-      const key = sodium.randombytes_buf(sodium.crypto_secretbox_KEYBYTES);
-      const nonce = sodium.randombytes_buf(sodium.crypto_secretbox_NONCEBYTES);
       const encrypted = sodium.crypto_secretbox_easy(sourceBytes, nonce, key);
-      encryptedPath = (FileSystem.cacheDirectory || '') + 'nova-upload-' + initialized.id + '.bin';
+      encryptedPath = (FileSystem.cacheDirectory || '') + 'naber-upload-' + initialized.id + '.bin';
       await FileSystem.writeAsStringAsync(encryptedPath, sodium.to_base64(encrypted, sodium.base64_variants.ORIGINAL), { encoding: FileSystem.EncodingType.Base64 });
       const upload = await FileSystem.uploadAsync(API + '/api' + initialized.uploadPath, encryptedPath, {
         httpMethod: 'PUT',
         uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
         headers: { Authorization: 'Bearer ' + sessionToken, 'Content-Type': 'application/octet-stream' }
       });
-      if (upload.status < 200 || upload.status >= 300) throw new Error('Şifreli medya yüklenemedi (' + upload.status + ').');
-      if (tokenRef.current !== sessionToken) return;
+      if (upload.status < 200 || upload.status >= 300) {
+        let detail: string | undefined;
+        try { detail = JSON.parse(upload.body)?.error; } catch {}
+        throw new Error(detail || 'Şifreli medya yüklenemedi (' + upload.status + ').');
+      }
+      }
+      if (tokenRef.current !== sessionToken || mediaCancelled.current) return;
       await mediaApi('/api/media/' + initialized.id + '/complete', {});
       completed = true;
+      if(tokenRef.current!==sessionToken||mediaCancelled.current)return;
       const envelope = JSON.stringify({
         type: kind, mediaId: initialized.id, name: fileName,
-        mime: mimeType, size, key: b64(key), nonce: b64(nonce), duration
+        mime: mimeType, size, key: b64(key), nonce: b64(nonce), duration,
+        ...(chunked?{format:PART_FORMAT,partBytes:PART_BYTES,partCount:partCount(size)}:{})
       });
       const plain = sodium.from_string(envelope);
       let item: ChatMessage;
       if (active) {
         const membersResult = await mediaApi(`/api/${active.mode}/${active.id}/members`, undefined, 'GET');
         const recipients: RoomMember[] = membersResult.members || [];
+        if(chunked){
+          const expected=new Set<string>(initialized.recipientIds||[]);
+          const currentRecipients=recipients.filter(member=>member.id!==current.id);
+          if(currentRecipients.length!==expected.size||currentRecipients.some(member=>!expected.has(member.id)))throw Error('Sohbet üyeleri değişti; dosyayı yeniden gönderin.');
+        }
         const ciphertexts: Record<string,string> = {};
         for (const member of recipients) ciphertexts[member.id] = b64(sodium.crypto_box_seal(plain, unb64(member.publicKey)));
+        messageRequested=true;
         const sent = await mediaApi(`/api/${active.mode}/${active.id}/messages`, { ciphertexts });
         item = { id: sent.id, text: envelope, mine: true, createdAt: sent.createdAt };
         if (roomRef.current === active) {
@@ -252,6 +430,7 @@ export default function Home() {
           setRoomMessages(previous => [...previous, item].slice(-300));
         }
       } else {
+        messageRequested=true;
         const sent = await mediaApi('/api/messages', {
           to: currentPeer!.username,
           ciphertext: b64(sodium.crypto_box_seal(plain, unb64(currentPeer!.publicKey))),
@@ -263,9 +442,12 @@ export default function Home() {
       if (tokenRef.current === sessionToken) await loadNativeMedia(item);
     } catch (error: any) {
       Alert.alert('Medya gönderilemedi', error?.message || 'Bilinmeyen hata.');
+      if(error?.status===409&&!mediaId&&kind==='document')void managePendingUploads();
     } finally {
       if (encryptedPath) await FileSystem.deleteAsync(encryptedPath, { idempotent: true }).catch(() => {});
-      if (mediaId && !completed) await mediaApi('/api/media/' + mediaId, undefined, 'DELETE').catch(() => {});
+      if (mediaId && (!completed||!messageRequested)) await mediaApi('/api/media/' + mediaId, undefined, 'DELETE').catch(() => {});
+      if(copiedDocumentUri)await FileSystem.deleteAsync(copiedDocumentUri,{idempotent:true}).catch(()=>{});
+      setMediaProgress(null);
       mediaInFlight.current = false;
       setMediaBusy(false);
     }
@@ -295,7 +477,7 @@ export default function Home() {
           const uri = recorder.uri;
           await setAudioModeAsync({ allowsRecording: false });
           if (send && uri && tokenRef.current === audioSession.current) {
-            await sendMedia('audio', { uri, name: 'nova-ses.m4a', mime: 'audio/mp4' }, target);
+            await sendMedia('audio', { uri, name: 'naber-ses.m4a', mime: 'audio/mp4' }, target);
           }
           if (uri) await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
         } catch (error: any) { Alert.alert('Ses kaydı', error.message); }
@@ -310,20 +492,92 @@ export default function Home() {
     } finally { setVoiceBusy(false); }
   };
 
+  const sendLocation = () => {
+    const target=captureMediaTarget();
+    if(!target.current||(!target.currentPeer&&!target.active)||locationInFlight.current)return;
+    const label=target.active?'bu sohbetin üyeleriyle':'@'+target.currentPeer!.username+' ile';
+    Alert.alert('Konum paylaş', 'Şu anki konumun '+label+' uçtan uca şifreli mesaj olarak paylaşılacak. Canlı takip açılmaz.', [
+      {text:'Vazgeç',style:'cancel'},
+      {text:'Konumumu gönder',onPress:async()=>{
+        if(locationInFlight.current)return;
+        const unchanged=()=>tokenRef.current===target.sessionToken&&meRef.current===target.current&&roomRef.current===target.active&&peerRef.current===target.currentPeer;
+        if(!unchanged())return;
+        locationInFlight.current=true;setLocationBusy(true);
+        try{
+          const permission=await Location.requestForegroundPermissionsAsync();
+          if(!permission.granted)throw new Error('Konum izni verilmedi.');
+          if(!unchanged())return;
+          const {coords}=await Location.getCurrentPositionAsync({accuracy:Location.Accuracy.Balanced});
+          if(!unchanged())return;
+          if(!Number.isFinite(coords.latitude)||!Number.isFinite(coords.longitude)||Math.abs(coords.latitude)>90||Math.abs(coords.longitude)>180)throw new Error('Geçerli konum alınamadı.');
+          const text='📍 Konumum: https://maps.google.com/?q='+coords.latitude.toFixed(6)+','+coords.longitude.toFixed(6);
+          const plain=sodium.from_string(text);
+          if(!privateRef.current)throw new Error('Özel anahtar açık değil.');
+          if(target.active){
+            const room=target.active,latest=await api(`/api/${room.mode}/${room.id}/members`,undefined,'GET',target.sessionToken);
+            if(!unchanged())return;
+            const ciphertexts:Record<string,string>={};
+            for(const member of latest.members||[])ciphertexts[member.id]=b64(sodium.crypto_box_seal(plain,unb64(member.publicKey)));
+            const sent=await api(`/api/${room.mode}/${room.id}/messages`,{ciphertexts},'POST',target.sessionToken);
+            if(unchanged())setRoomMessages(previous=>[...previous,{id:sent.id,text,mine:true,createdAt:sent.createdAt}].slice(-300));
+          }else{
+            const other=target.currentPeer!,owner=target.current!;
+            const sent=await api('/api/messages',{to:other.username,ciphertext:b64(sodium.crypto_box_seal(plain,unb64(other.publicKey))),senderCiphertext:b64(sodium.crypto_box_seal(plain,unb64(owner.publicKey)))},'POST',target.sessionToken);
+            if(tokenRef.current===target.sessionToken)await saveMessage(other.username,{id:sent.id,text,mine:true,createdAt:sent.createdAt});
+          }
+        }catch(error:any){if(tokenRef.current===target.sessionToken)Alert.alert('Konum gönderilemedi',error.message||'Konum alınamadı.');}
+        finally{locationInFlight.current=false;setLocationBusy(false);}
+      }}
+    ]);
+  };
+
+  const managePendingUploads=async()=>{
+    const session=tokenRef.current;
+    try{
+      const result=await api('/api/media/pending-uploads',undefined,'GET',session);
+      if(tokenRef.current!==session)return;
+      const rows:Array<{id:string;fileName:string;sizeBytes:number}>=result.uploads||[];
+      if(!rows.length)return;
+      Alert.alert('Bekleyen büyük dosyalar', rows.map(row=>row.fileName+' · '+(Number(row.sizeBytes)/1024/1024).toFixed(1)+' MB').join('\n')+'\nYalnızca tamamlanmamış yüklemeler iptal edilecek. Gönderilmiş mesajlar silinmeyecek.',[
+        {text:'Vazgeç',style:'cancel'},
+        {text:'Bekleyenleri iptal et',style:'destructive',onPress:async()=>{
+          if(tokenRef.current!==session)return;
+          try{for(const row of rows)await api('/api/media/'+row.id+'?pendingOnly=1',undefined,'DELETE',session);Alert.alert('Naber','Bekleyen yüklemeler iptal edildi.');}
+          catch(error:any){Alert.alert('İptal edilemedi',error.message);}
+        }}
+      ]);
+    }catch(error:any){Alert.alert('Bekleyen yüklemeler açılamadı',error.message);}
+  };
+
+  const chooseMediaQuality=(kind:'image'|'video'|'document')=>{
+    const target=captureMediaTarget();
+    if(kind==='document'){void sendMedia(kind,undefined,target);return;}
+    const pick=(quality:MediaQuality)=>{
+      if(tokenRef.current===target.sessionToken&&peerRef.current===target.currentPeer&&roomRef.current===target.active)void sendMedia(kind,undefined,target,quality);
+    };
+    Alert.alert('Gönderim kalitesi',kind==='image'?'Standart daha az veri kullanır; HD daha fazla ayrıntı korur.':'Standart 480p sınıfı, HD 720p sınıfı. Video sınırı 100 MB.',[
+      {text:'Vazgeç',style:'cancel'},{text:'Standart',onPress:()=>pick('standard')},{text:'HD',onPress:()=>pick('hd')}
+    ]);
+  };
+
   const renderMediaActions = () => (
     <View style={s.mediaActions}>
       {(['image', 'video', 'document'] as const).map((kind, index) => (
-        <Pressable key={kind} style={s.smallButton} disabled={mediaBusy || recordingVoice || voiceBusy}
-          onPress={() => void sendMedia(kind)}>
-          <Text style={s.buttonText}>{['Fotoğraf', 'Video', 'Belge'][index]}</Text>
+        <Pressable key={kind} accessibilityRole="button" style={({pressed}) => [s.mediaButton, pressed && s.pressed]} disabled={mediaBusy || recordingVoice || voiceBusy}
+          onPress={() => chooseMediaQuality(kind)}>
+          <Text style={s.mediaButtonText}>{['Fotoğraf', 'Video', 'Belge'][index]}</Text>
         </Pressable>
       ))}
-      <Pressable style={s.smallButton} disabled={mediaBusy || voiceBusy}
+      <Pressable accessibilityRole="button" style={({pressed}) => [s.mediaButton, pressed && s.pressed]} disabled={mediaBusy || voiceBusy}
         onPress={() => recordingVoice ? void voiceAction.current?.(true) : void startVoice()}>
-        <Text style={s.buttonText}>{recordingVoice ? 'Durdur ve gönder' : 'Ses kaydet'}</Text>
+        <Text style={s.mediaButtonText}>{recordingVoice ? 'Durdur ve gönder' : 'Ses kaydet'}</Text>
       </Pressable>
-      {recordingVoice && <Pressable style={s.smallButton} onPress={() => void voiceAction.current?.(false)}>
-        <Text style={s.buttonText}>İptal</Text>
+      <Pressable accessibilityRole="button" style={s.mediaButton} disabled={locationBusy || mediaBusy || recordingVoice || voiceBusy} onPress={sendLocation}>
+        <Text style={s.mediaButtonText}>{locationBusy?'Konum alınıyor…':'Konum'}</Text>
+      </Pressable>
+      {mediaProgress!==null&&<Pressable accessibilityRole="button" style={s.mediaButton} onPress={()=>{mediaCancelled.current=true;}}><Text style={s.mediaButtonText}>%{mediaProgress} · İptal</Text></Pressable>}
+      {recordingVoice && <Pressable accessibilityRole="button" style={({pressed}) => [s.mediaButton, pressed && s.pressed]} onPress={() => void voiceAction.current?.(false)}>
+        <Text style={s.mediaButtonText}>İptal</Text>
       </Pressable>}
     </View>
   );
@@ -342,24 +596,22 @@ export default function Home() {
   };
 
   const makePasswordVault = async (secret: Uint8Array, pass: string) => {
-    const webCrypto = globalThis.crypto;
-    if (!webCrypto?.subtle) throw new Error('Bu cihaz güvenli anahtar şifrelemesini desteklemiyor. Uygulamayı güncelleyin.');
-    const salt = webCrypto.getRandomValues(new Uint8Array(16));
-    const nonce = webCrypto.getRandomValues(new Uint8Array(12));
-    const material = await webCrypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
-    const key = await webCrypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
-    const cipher = await webCrypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, secret as unknown as BufferSource);
-    return JSON.stringify({ v: 1, kdf: 'PBKDF2-SHA256', iterations: 310000, salt: b64(salt), nonce: b64(nonce), cipher: b64(new Uint8Array(cipher)) });
+    const salt = getRandomValues(new Uint8Array(16));
+    const nonce = getRandomValues(new Uint8Array(12));
+    const iterations = 310000;
+    const key = await pbkdf2Async(sha256, pass, salt, { c: iterations, dkLen: 32 });
+    const cipher = gcm(key, nonce).encrypt(secret);
+    return JSON.stringify({ v: 1, kdf: 'PBKDF2-SHA256', iterations, salt: b64(salt), nonce: b64(nonce), cipher: b64(cipher) });
   };
 
   const openPasswordVault = async (vault: string, pass: string) => {
-    const webCrypto = globalThis.crypto;
-    if (!webCrypto?.subtle) throw new Error('Bu cihaz güvenli anahtar şifrelemesini desteklemiyor. Uygulamayı güncelleyin.');
     const v = JSON.parse(vault);
-    const material = await webCrypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
-    const key = await webCrypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(v.salt), iterations: v.iterations || 310000, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const key = await pbkdf2Async(sha256, pass, unb64(v.salt), {
+      c: v.iterations || 310000,
+      dkLen: 32
+    });
     try {
-      return new Uint8Array(await webCrypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(v.nonce) }, key, unb64(v.cipher)));
+      return gcm(key, unb64(v.nonce)).decrypt(unb64(v.cipher));
     } catch {
       throw new Error('Şifreleme anahtarı açılamadı. Şifrenizi kontrol edin.');
     }
@@ -441,6 +693,7 @@ export default function Home() {
       list.push(item);
       const latest = list.slice(-5000);
       await writeHistory(other, latest);
+      rememberPeer(other);
 
       if (peerRef.current?.username === other) setMessages(latest);
       void loadNativeMedia(item);
@@ -477,7 +730,7 @@ export default function Home() {
         await api(`/api/messages/${packet.id}/ack`, undefined, 'POST');
       }
     } catch (error: any) {
-      console.warn('NOVA incoming message:', error?.message || error);
+      console.warn('Naber incoming message:', error?.message || error);
     }
   }, [api]);
 
@@ -493,7 +746,7 @@ export default function Home() {
         await receivePacket({ ...item, from: item.sender });
       }
     } catch (error) {
-      console.warn('NOVA sync:', error);
+      console.warn('Naber sync:', error);
     } finally {
       busyRef.current = false;
     }
@@ -530,7 +783,7 @@ export default function Home() {
           }
         }
       } catch (error) {
-        console.warn('NOVA socket packet:', error);
+        console.warn('Naber socket packet:', error);
       }
     };
 
@@ -551,12 +804,11 @@ export default function Home() {
     let active = true;
 
     (async () => {
-      await sodium.ready;
-
       const savedToken = await SecureStore.getItemAsync('nova_token');
       if (!savedToken || !active) return;
 
       try {
+        await sodium.ready;
         const user = await api('/api/me', undefined, 'GET', savedToken);
         const key = await SecureStore.getItemAsync(`nova_private_${user.username}`);
 
@@ -595,7 +847,7 @@ export default function Home() {
       setGroups(g.groups || []);
       setTopics(t.topics || []);
     } catch (error: any) {
-      console.warn('NOVA rooms:', error?.message || error);
+      console.warn('Naber rooms:', error?.message || error);
     }
   }, [api]);
 
@@ -617,12 +869,14 @@ export default function Home() {
           decoded.push({ id: row.id, text: sodium.to_string(clear), mine: row.sender === current.username, createdAt: row.createdAt });
         } catch {}
       }
+      Keyboard.dismiss();
       roomRef.current = { mode, id: room.id };
-      setActiveRoom(room);
+      setActiveRoom({ ...room, createdBy: membersResult.createdBy || room.createdBy });
+      setRoomSettings(false);
       setRoomMembers(memberList);
       setRoomMessages(decoded);
       for (const item of decoded) void loadNativeMedia(item);
-      setRoomDraft('');
+      setRoomDraft(roomDrafts.current[room.id] || '');
       setPeer(null);
       peerRef.current = null;
     } catch (error: any) {
@@ -634,18 +888,18 @@ export default function Home() {
 
   const createRoom = async () => {
     const name = roomName.trim();
-    if (!name) { Alert.alert('NOVA', 'Grup veya konu adını girin.'); return; }
+    if (!name) { Alert.alert('Naber', 'Grup veya konu adını girin.'); return; }
     const members = [...new Set(memberNames.split(/[ ,;]+/).map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
     try {
       setRoomBusy(true);
-      if (roomMode === 'direct') throw new Error('Önce Gruplar veya Konular sekmesini seçin.');
+      if (roomMode !== 'groups' && roomMode !== 'topics') throw new Error('Önce Gruplar veya Konular sekmesini seçin.');
       const mode: 'groups' | 'topics' = roomMode === 'groups' ? 'groups' : 'topics';
       if (mode === 'groups' && members.length === 0) throw new Error('Grup oluşturmak için en az bir kullanıcı adı ekleyin.');
       const result = await api(mode === 'groups' ? '/api/groups' : '/api/topics', mode === 'groups' ? { name, members } : { title: name, members });
       setRoomName('');
       setMemberNames('');
       await refreshRooms();
-      const created: Room = { id: result.id, name: result.name, title: result.title, memberCount: result.members?.length || 1 };
+      const created: Room = { id: result.id, name: result.name, title: result.title, memberCount: result.members?.length || 1, createdBy: meRef.current?.username };
       await openRoom(mode, created);
     } catch (error: any) {
       Alert.alert('Oluşturulamadı', error.message || 'İşlem başarısız.');
@@ -661,39 +915,86 @@ export default function Home() {
     if (!room || !current || !text || !roomMembers.length) return;
     try {
       if (!privateRef.current) throw new Error('Özel anahtar bulunamadı.');
+      const latest = await api(`/api/${room.mode}/${room.id}/members`, undefined, 'GET');
+      if (roomRef.current !== room) return;
+      const recipients: RoomMember[] = latest.members || [];
+      setRoomMembers(recipients);
       const ciphertexts: Record<string,string> = {};
-      for (const member of roomMembers) {
+      for (const member of recipients) {
         ciphertexts[member.id] = b64(sodium.crypto_box_seal(sodium.from_string(text), unb64(member.publicKey)));
       }
       const result = await api(`/api/${room.mode}/${room.id}/messages`, { ciphertexts });
       if (roomRef.current === room) {
         setRoomMessages(previous => [...previous, { id: result.id, text, mine: true, createdAt: result.createdAt }].slice(-300));
-        setRoomDraft('');
+        if (roomDrafts.current[room.id]?.trim() === text) {
+          delete roomDrafts.current[room.id];
+          setRoomDraft(current => current.trim() === text ? '' : current);
+        }
       }
     } catch (error: any) {
       Alert.alert('Mesaj gönderilemedi', error.message || 'Sunucu hatası.');
     }
   };
 
-  const addTopicMembers = async () => {
+  const addRoomMembers = async () => {
     const room = roomRef.current;
-    if (!room || room.mode !== 'topics') { Alert.alert('NOVA', 'Katılımcı eklemek için bir konu sohbeti açın.'); return; }
+    if (!room || roomBusy) return;
     const names = [...new Set(memberNames.split(/[ ,;]+/).map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean))];
-    if (!names.length) { Alert.alert('NOVA', 'Eklenecek kullanıcı adını yazın.'); return; }
+    if (!names.length) { Alert.alert('Naber', 'Eklenecek kullanıcı adını yazın.'); return; }
+    setRoomBusy(true);
     try {
-      const result = await api(`/api/topics/${room.id}/members`, { members: names });
+      const result = await api(`/api/${room.mode}/${room.id}/members`, { members: names });
+      if (roomRef.current !== room) return;
       setRoomMembers(result.members || []);
       setMemberNames('');
-      Alert.alert('NOVA', 'Katılımcılar eklendi. Yeni katılımcılar bundan sonraki mesajları alır.');
-    } catch (error: any) { Alert.alert('Katılımcı eklenemedi', error.message || 'İşlem başarısız.'); }
+      await refreshRooms();
+    } catch (error: any) { Alert.alert('Kişi eklenemedi', error.message || 'İşlem başarısız.'); }
+    finally { setRoomBusy(false); }
+  };
+
+  const removeRoomMember = (member: RoomMember) => {
+    const room = roomRef.current;
+    if (!room || roomBusy || member.username === meRef.current?.username) return;
+    Alert.alert('Kişiyi çıkar', '@'+member.username+' bundan sonraki mesajları almayacak.', [
+      {text:'Vazgeç',style:'cancel'},
+      {text:'Çıkar',style:'destructive',onPress:async()=>{
+        if(roomRef.current!==room)return;
+        setRoomBusy(true);
+        try{
+          const result=await api(`/api/${room.mode}/${room.id}/members/${member.id}`,undefined,'DELETE');
+          if(roomRef.current===room)setRoomMembers(result.members||[]);
+          await refreshRooms();
+        }catch(error:any){Alert.alert('Kişi çıkarılamadı',error.message||'İşlem başarısız.');}
+        finally{setRoomBusy(false);}
+      }}
+    ]);
+  };
+
+  const deleteRoom = () => {
+    const room=roomRef.current;
+    if(!room||roomBusy)return;
+    const label=room.mode==='groups'?'Grup':'Konu';
+    Alert.alert(label+' silinsin mi?', 'Sohbet tüm üyeler için kapanacak. Bu işlem geri alınamaz.', [
+      {text:'Vazgeç',style:'cancel'},
+      {text:'Sil',style:'destructive',onPress:async()=>{
+        if(roomRef.current!==room)return;
+        setRoomBusy(true);
+        try{
+          await api(`/api/${room.mode}/${room.id}`,undefined,'DELETE');
+          if(roomRef.current===room){delete roomDrafts.current[room.id];closeConversation();}
+          await refreshRooms();
+        }catch(error:any){Alert.alert(label+' silinemedi',error.message||'İşlem başarısız.');}
+        finally{setRoomBusy(false);}
+      }}
+    ]);
   };
 
   const syncActiveRoom = useCallback(async () => {
     const room = roomRef.current;
     const current = meRef.current;
-    if (!room || !current || room.mode !== 'topics') return;
+    if (!room || !current) return;
     try {
-      const result = await api(`/api/topics/${room.id}/messages`, undefined, 'GET');
+      const [result, membership] = await Promise.all([api(`/api/${room.mode}/${room.id}/messages`, undefined, 'GET'),api(`/api/${room.mode}/${room.id}/members`,undefined,'GET')]);
       const decoded: ChatMessage[] = [];
       for (const row of result.messages || []) {
         try {
@@ -702,22 +1003,23 @@ export default function Home() {
         } catch {}
       }
       if (roomRef.current !== room || meRef.current !== current) return;
+      setRoomMembers(membership.members || []);
       setRoomMessages(decoded);
       for (const item of decoded) void loadNativeMedia(item);
-    } catch {}
-  }, [api, loadNativeMedia]);
+    } catch(error:any) { if(error.status===404&&roomRef.current===room){roomRef.current=null;setActiveRoom(null);setRoomMessages([]);setRoomMembers([]);setRoomSettings(false);void refreshRooms();} }
+  }, [api, loadNativeMedia, refreshRooms]);
 
   useEffect(() => {
-    if (!activeRoom || roomRef.current?.mode !== 'topics') return;
+    if (!activeRoom) return;
     const timer = setInterval(() => { if (AppState.currentState === 'active') void syncActiveRoom(); }, 7000);
     return () => clearInterval(timer);
   }, [activeRoom, syncActiveRoom]);
 
   const register = async () => {
 
-    if (password.length < 6) { Alert.alert('NOVA', 'Şifre en az 6 karakter olmalı.'); return; }
+    if (password.length < 6) { Alert.alert('Naber', 'Şifre en az 6 karakter olmalı.'); return; }
     try {
-      await sodium.ready;
+      await waitForAuthCrypto();
 
       const kp = sodium.crypto_box_keypair();
       const recoveryBytes = sodium.randombytes_buf(32);
@@ -743,13 +1045,13 @@ export default function Home() {
       setRecoveryShown(recoveryKey);
       connectSocket(result.token);
     } catch (error: any) {
-      Alert.alert('NOVA', error.message);
+      Alert.alert('Naber', error.message);
     }
   };
 
   const login = async () => {
     try {
-      await sodium.ready;
+      await waitForAuthCrypto();
 
       const result = await api('/api/login', {
         username: username.trim().toLowerCase(),
@@ -775,14 +1077,14 @@ export default function Home() {
       await storeSession(result.token, result.user, secret);
       connectSocket(result.token);
     } catch (error: any) {
-      Alert.alert('NOVA', error.message);
+      Alert.alert('Naber', error.message);
     }
   };
 
   const recover = async () => {
-    if (newPassword.length < 6) { Alert.alert('NOVA', 'Yeni şifre en az 6 karakter olmalı.'); return; }
+    if (newPassword.length < 6) { Alert.alert('Naber', 'Yeni şifre en az 6 karakter olmalı.'); return; }
     try {
-      await sodium.ready;
+      await waitForAuthCrypto();
 
       const name = username.trim().toLowerCase();
 
@@ -816,7 +1118,7 @@ export default function Home() {
       connectSocket(result.token);
       setScreen('login');
 
-      Alert.alert('NOVA', 'Hesabın kurtarıldı ve bu cihazda oturum açıldı.');
+      Alert.alert('Naber', 'Hesabın kurtarıldı ve bu cihazda oturum açıldı.');
     } catch (error: any) {
       Alert.alert('Hesap kurtarma', error.message);
     }
@@ -840,14 +1142,17 @@ export default function Home() {
       roomRef.current = null;
       setActiveRoom(null);
       setRoomMode('direct');
+      Keyboard.dismiss();
       peerRef.current = user;
       setPeer(user);
+      setDraft(directDrafts.current[user.username] || '');
       setTarget(user.username);
+      rememberPeer(user.username);
 
       await loadHistory(user.username);
       await syncPending();
     } catch (error: any) {
-      Alert.alert('NOVA', error.message);
+      Alert.alert('Naber', error.message);
     }
   };
 
@@ -857,7 +1162,7 @@ export default function Home() {
         const parsed = new URL(rawUrl);
         let usernameFromLink = '';
 
-        if (parsed.protocol === 'nova:' && parsed.hostname === 'user') {
+        if (parsed.protocol === 'naber:' && parsed.hostname === 'user') {
           usernameFromLink = decodeURIComponent(
             parsed.pathname.replace(/^\//, '')
           ).trim();
@@ -917,7 +1222,12 @@ export default function Home() {
         createdAt: result.createdAt
       });
 
-      setDraft('');
+      if (directDrafts.current[currentPeer.username]?.trim() === text) {
+        delete directDrafts.current[currentPeer.username];
+        if (peerRef.current?.username === currentPeer.username) {
+          setDraft(current => current.trim() === text ? '' : current);
+        }
+      }
     } catch (error: any) {
       Alert.alert('Mesaj gönderilemedi', error.message);
     }
@@ -947,13 +1257,49 @@ export default function Home() {
     setPrivateKey('');
     setPeer(null);
     setMessages([]);
+    setMediaUris({});
+    setDownloadingIds({});
+    setDownloadProgress({});
+    setActiveRoom(null);
+    roomRef.current = null;
+    setRoomMode('direct');
+    setRoomMembers([]);
+    setRoomMessages([]);
+    setDraft('');
+    setRoomDraft('');
+    directDrafts.current = {};
+    roomDrafts.current = {};
+    recentOwnerRef.current = '';
+    recentPeersRef.current = [];
+    setRecentPeers([]);
     setPassword('');
   };
+
+  const closeConversation = useCallback(() => {
+    Keyboard.dismiss();
+    peerRef.current = null;
+    roomRef.current = null;
+    setPeer(null);
+    setActiveRoom(null);
+    setMessages([]);
+    setRoomMessages([]);
+    setRoomSettings(false);
+    setMemberNames('');
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || (!peer && !activeRoom)) return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      closeConversation();
+      return true;
+    });
+    return () => listener.remove();
+  }, [peer, activeRoom, closeConversation]);
 
   if (recoveryShown) {
     return (
       <View style={s.root}>
-        <Text style={s.logo}>NOVA</Text>
+        <Text style={s.logo}>NBR</Text>
         <Text style={s.title}>Kurtarma anahtarın</Text>
         <Text style={s.body}>
           Bu anahtarı güvenli bir yere yaz. Telefonunu kaybedersen hesabını ve şifreleme anahtarını kurtarmak için gerekecek. Bu anahtar tekrar gösterilemez.
@@ -965,7 +1311,7 @@ export default function Home() {
           style={s.button}
           onPress={() => {
             setRecoveryShown('');
-            Alert.alert('NOVA', 'Anahtarı güvenli bir yere kaydettiğinden emin ol.');
+            Alert.alert('Naber', 'Anahtarı güvenli bir yere kaydettiğinden emin ol.');
           }}
         >
           <Text style={s.buttonText}>Kaydettim, devam et</Text>
@@ -974,16 +1320,34 @@ export default function Home() {
     );
   }
 
+  const submitAuth = async () => {
+    if (authInFlight.current) return;
+    if (!username.trim() || (screen === 'recover' ? !recoveryKeyInput.trim() : !password)) {
+      Alert.alert('Naber', 'Gerekli alanları doldur.');
+      return;
+    }
+    Keyboard.dismiss();
+    authInFlight.current = true;
+    setAuthBusy(true);
+    try {
+      await (screen === 'register' ? register : screen === 'recover' ? recover : login)();
+    } finally {
+      authInFlight.current = false;
+      setAuthBusy(false);
+    }
+  };
+
   if (!me) {
     return (
       <KeyboardAvoidingView
-        style={s.authRoot}
+        style={s.authShell}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={s.authBrand}><View style={s.brandDot} /><Text style={s.logo}>NOVA</Text></View>
+        <ScrollView contentContainerStyle={s.authRoot} keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag">
+        <View style={s.authBrand}><View style={s.brandDot} /><Text style={s.logo}>NBR</Text></View>
         <View style={s.authContent}>
-          <Text style={s.authTitle}>{screen === 'recover' ? 'Hesabını kurtar' : screen === 'register' ? 'NOVA’ya katıl' : 'Sohbetlerin, özel kalsın.'}</Text>
-          <Text style={s.authSubtitle}>{screen === 'recover' ? 'Hesabını açarken oluşturduğun kurtarma anahtarını gir.' : screen === 'register' ? 'Telefon numarası yok. E-posta yok. Sadece NOVA.' : 'Bağlantıda kalmanın daha sakin ve güvenli yolu.'}</Text>
+          <Text style={s.authTitle}>{screen === 'recover' ? 'Hesabını kurtar' : screen === 'register' ? 'Naber’e katıl' : 'Naber adamım'}</Text>
+          <Text style={s.authSubtitle}>{screen === 'recover' ? 'Hesabını açarken oluşturduğun kurtarma anahtarını gir.' : screen === 'register' ? 'Telefon numarası yok. E-posta yok. Sadece Naber.' : 'Bağlantıda kalmanın daha sakin ve güvenli yolu.'}</Text>
 
           <View style={s.fieldGroup}>
             <Text style={s.fieldLabel}>Kullanıcı adı</Text>
@@ -999,39 +1363,41 @@ export default function Home() {
               <View style={s.recoveryNotice}><Text style={s.recoveryNoticeText}>Kurtarma anahtarın değiştirilemez. Güvenli bir yerde sakla.</Text></View>
               <View style={s.fieldGroup}>
                 <Text style={s.fieldLabel}>Yeni şifre</Text>
-                <TextInput style={s.input} placeholder="Yeni şifreni gir" secureTextEntry value={newPassword} onChangeText={setNewPassword} />
+                <TextInput style={s.input} placeholder="Yeni şifreni gir" secureTextEntry value={newPassword} onChangeText={setNewPassword} returnKeyType="go" onSubmitEditing={() => void submitAuth()} />
               </View>
             </>
           ) : (
             <View style={s.fieldGroup}>
               <Text style={s.fieldLabel}>Şifre</Text>
-              <TextInput style={s.input} placeholder="Şifreni gir" secureTextEntry value={password} onChangeText={setPassword} />
+              <TextInput style={s.input} placeholder="Şifreni gir" secureTextEntry value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={() => void submitAuth()} />
             </View>
           )}
 
-          <Pressable style={s.button} onPress={screen === 'register' ? register : screen === 'recover' ? recover : login}>
-            <Text style={s.buttonText}>{screen === 'register' ? 'Hesap oluştur' : screen === 'recover' ? 'Kurtarma anahtarını doğrula' : 'Giriş yap'}</Text>
+          <Pressable style={s.button} accessibilityRole="button" disabled={authBusy} onPress={submitAuth}>
+            <Text style={s.buttonText}>{authBusy ? 'İşleniyor…' : screen === 'register' ? 'Hesap oluştur' : screen === 'recover' ? 'Kurtarma anahtarını doğrula' : 'Giriş yap'}</Text>
           </Pressable>
           <View style={s.authLinks}>
-            <Pressable onPress={() => setScreen('login')}><Text style={s.authLink}>Giriş yap</Text></Pressable>
-            <Pressable onPress={() => setScreen('register')}><Text style={s.authLink}>Hesap oluştur</Text></Pressable>
-            <Pressable onPress={() => setScreen('recover')}><Text style={s.authLink}>Kurtarma anahtarı</Text></Pressable>
+            <Pressable accessibilityRole="button" disabled={authBusy} hitSlop={6} onPress={() => setScreen('login')}><Text style={s.authLink}>Giriş yap</Text></Pressable>
+            <Pressable accessibilityRole="button" disabled={authBusy} hitSlop={6} onPress={() => setScreen('register')}><Text style={s.authLink}>Hesap oluştur</Text></Pressable>
+            <Pressable accessibilityRole="button" disabled={authBusy} hitSlop={6} onPress={() => setScreen('recover')}><Text style={s.authLink}>Kurtarma anahtarı</Text></Pressable>
           </View>
         </View>
-        <Text style={s.authFooter}>Telefon numarası yok. E-posta yok. Sadece NOVA.</Text>
+        <Text style={s.authFooter}>Telefon numarası yok. E-posta yok. Sadece Naber.</Text>
+        </ScrollView>
       </KeyboardAvoidingView>
     );
   }
 
+  const inConversation = Boolean(peer || activeRoom);
   return (
     <KeyboardAvoidingView
       style={s.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={s.top}>
-        <View style={s.authBrand}><View style={s.brandDot} /><Text style={s.logo}>NOVA</Text></View>
+      {!inConversation && <View style={s.top}>
+        <View style={s.authBrand}><View style={s.brandDot} /><Text style={s.logo}>NBR</Text></View>
         <Pressable onPress={logout}><Text style={s.logout}>Çıkış</Text></Pressable>
-      </View>
+      </View>}
 
       {call && <View style={s.callPanel}>
         <Text style={s.heading}>@{call.peer} · {call.media === 'video' ? 'Görüntülü arama' : 'Sesli arama'}</Text>
@@ -1052,17 +1418,18 @@ export default function Home() {
         </View>
       </View>}
 
+      {!inConversation && <>
       <View style={s.messagesTitleRow}>
         <View><Text style={s.messagesTitle}>Mesajlar</Text><Text style={s.small}>@{me.username}</Text></View>
         <Pressable style={s.newChatButton} onPress={() => setPeer(null)}><Text style={s.newChatPlus}>＋</Text></Pressable>
       </View>
 
-      <View style={s.shareRow}>
+      {roomMode !== 'discover' && <View style={s.shareRow}>
         <Text style={s.small}>Kişisel bağlantın</Text>
-        <Pressable onPress={() => Share.share({ message: `NOVA'da benimle sohbet et: ${APP_LINK_BASE ? `${APP_LINK_BASE}/u/${me?.username}` : `nova://user/${me?.username}`}` })}>
+        <Pressable onPress={() => Share.share({ message: `Naber’de benimle sohbet et: ${APP_LINK_BASE ? `${APP_LINK_BASE}/u/${me?.username}` : `naber://user/${me?.username}`}` })}>
           <Text style={s.link}>Paylaş</Text>
         </Pressable>
-      </View>
+      </View>}
 
       {roomMode === 'direct' ? <View style={s.searchRow}>
         <TextInput
@@ -1081,8 +1448,10 @@ export default function Home() {
         <Pressable style={[s.roomTab,roomMode==='direct'&&s.roomTabActive]} onPress={() => { setRoomMode('direct'); setActiveRoom(null); roomRef.current=null; setPeer(null); }}><Text style={s.roomTabText}>Birebir</Text></Pressable>
         <Pressable style={[s.roomTab,roomMode==='groups'&&s.roomTabActive]} onPress={() => { setRoomMode('groups'); setActiveRoom(null); roomRef.current=null; setPeer(null); void refreshRooms(); }}><Text style={s.roomTabText}>Gruplar</Text></Pressable>
         <Pressable style={[s.roomTab,roomMode==='topics'&&s.roomTabActive]} onPress={() => { setRoomMode('topics'); setActiveRoom(null); roomRef.current=null; setPeer(null); void refreshRooms(); }}><Text style={s.roomTabText}>Konular</Text></Pressable>
+        <Pressable style={[s.roomTab,roomMode==='discover'&&s.roomTabActive]} onPress={() => { Keyboard.dismiss();setRoomMode('discover');setActiveRoom(null);roomRef.current=null;peerRef.current=null;setPeer(null); }}><Text style={s.roomTabText}>Keşfet</Text></Pressable>
       </View>
-      {roomMode !== 'direct' && !activeRoom ? (
+      </>}
+      {(roomMode === 'groups' || roomMode === 'topics') && !activeRoom ? (
         <View style={s.roomPanel}>
           <Text style={s.heading}>{roomMode==='groups'?'Gruplarım':'Konu sohbetlerim'}</Text>
           <TextInput style={s.input} placeholder={roomMode==='groups'?'Grup adı':'Konu başlığı'} value={roomName} onChangeText={setRoomName} />
@@ -1096,36 +1465,47 @@ export default function Home() {
           </ScrollView>
         </View>
       ) : null}
+      {roomMode === 'discover' && !inConversation && me ? <DiscoverScreen api={api} apiBase={API} sessionToken={token} username={me.username} onChat={openChat} /> : null}
       {activeRoom ? (
         <>
           <View style={s.chatHeader}>
-            <Pressable onPress={() => { roomRef.current = null; setActiveRoom(null); setRoomMessages([]); }}><Text style={s.link}>‹ Geri</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Sohbet listesine dön" onPress={closeConversation} style={s.backButton}><Text style={s.link}>‹ Geri</Text></Pressable>
             <Text style={s.heading}>{activeRoom.name || activeRoom.title || 'Sohbet'}</Text>
             <Text style={s.small}>{roomMembers.length} kişi</Text>
           </View>
-          {roomMode === 'topics' ? (
-            <View style={s.searchRow}>
-              <TextInput style={[s.input,{flex:1}]} placeholder="Konuya kullanıcı adı ekle" value={memberNames} onChangeText={setMemberNames} autoCapitalize="none" />
-              <Pressable style={s.smallButton} onPress={() => void addTopicMembers()}><Text style={s.buttonText}>Ekle</Text></Pressable>
-            </View>
+          <Pressable accessibilityRole="button" onPress={()=>{Keyboard.dismiss();setRoomSettings(v=>!v);}} style={s.roomItem}>
+            <Text style={s.link}>{roomSettings?'Üye yönetimini kapat':'Üyeler ve sohbet yönetimi'}</Text>
+          </Pressable>
+          {roomSettings ? (
+            <ScrollView style={{maxHeight:210}} keyboardShouldPersistTaps="always">
+              {roomMembers.map(member=><View key={member.id} style={[s.searchRow,{justifyContent:'space-between'}]}>
+                <Text style={s.body}>@{member.username}{member.username===activeRoom.createdBy?' · Kurucu':''}</Text>
+                {activeRoom.createdBy===me?.username&&member.username!==me?.username?<Pressable disabled={roomBusy} onPress={()=>removeRoomMember(member)}><Text style={{color:'#b42318',fontWeight:'700'}}>Çıkar</Text></Pressable>:null}
+              </View>)}
+              {activeRoom.createdBy===me?.username?<><View style={s.searchRow}>
+                <TextInput style={[s.input,{flex:1}]} placeholder="Kullanıcı adı ekle" value={memberNames} onChangeText={setMemberNames} autoCapitalize="none" />
+                <Pressable disabled={roomBusy} style={s.smallButton} onPress={() => void addRoomMembers()}><Text style={s.buttonText}>Ekle</Text></Pressable>
+              </View><Pressable disabled={roomBusy} style={s.roomItem} onPress={deleteRoom}><Text style={{color:'#b42318',fontWeight:'700'}}>{roomMode==='groups'?'Grubu sil':'Konuyu sil'}</Text></Pressable></>:null}
+            </ScrollView>
           ) : null}
-          <ScrollView style={s.chat} contentContainerStyle={{paddingBottom:12}}>
+          <ScrollView style={s.chat} keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag" contentContainerStyle={{paddingBottom:12}}>
             {roomMessages.map(item => {
               return <View key={item.id} style={[s.bubble,item.mine?s.mine:s.theirs]}>
-                <MediaMessage item={item} uri={mediaUris[item.id]} />
+                <MediaMessage item={item} uri={mediaUris[item.id]} downloading={downloadingIds[item.id]} downloadProgress={downloadProgress[item.id]} onDownload={()=>void loadNativeMedia(item,true)} onCancel={()=>{const owner=meRef.current?.id;if(owner)cancelledDownloads.current.add(owner+':'+item.id)}} />
               </View>;
             })}
           </ScrollView>
           {renderMediaActions()}
           <View style={s.sendRow}>
-            <TextInput style={[s.input,{flex:1}]} placeholder="Mesaj yaz" value={roomDraft} onChangeText={setRoomDraft} multiline />
+            <TextInput style={[s.input,s.composeInput]} placeholder="Mesaj yaz" value={roomDraft} onChangeText={value => { setRoomDraft(value); const room = roomRef.current; if (room) roomDrafts.current[room.id] = value; }} multiline />
             <Pressable style={s.smallButton} onPress={() => void sendRoomText()}><Text style={s.buttonText}>Gönder</Text></Pressable>
           </View>
         </>
       ) : peer ? (
         <>
           <View style={s.chatHeader}>
-            <Text style={s.heading}>@{peer.username}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Sohbet listesine dön" onPress={closeConversation} style={s.backButton}><Text style={s.link}>‹ Geri</Text></Pressable>
+            <Text numberOfLines={1} style={[s.heading,s.peerTitle]}>@{peer.username}</Text>
             <View style={s.callActions}>
               <Pressable
                 style={s.iconButton}
@@ -1154,21 +1534,23 @@ export default function Home() {
           </View>
           <ScrollView
             style={s.chat}
+            keyboardShouldPersistTaps="always"
+            keyboardDismissMode="on-drag"
             contentContainerStyle={{ paddingBottom: 12 }}
           >
             {messages.map(item => {
               return <View key={item.id} style={[s.bubble, item.mine ? s.mine : s.theirs]}>
-                <MediaMessage item={item} uri={mediaUris[item.id]} />
+                <MediaMessage item={item} uri={mediaUris[item.id]} downloading={downloadingIds[item.id]} downloadProgress={downloadProgress[item.id]} onDownload={()=>void loadNativeMedia(item,true)} onCancel={()=>{const owner=meRef.current?.id;if(owner)cancelledDownloads.current.add(owner+':'+item.id)}} />
               </View>;
             })}
           </ScrollView>
           {renderMediaActions()}
           <View style={s.sendRow}>
             <TextInput
-              style={[s.input, { flex: 1, marginBottom: 0 }]}
+              style={[s.input, s.composeInput]}
               placeholder="Mesaj yaz"
               value={draft}
-              onChangeText={setDraft}
+              onChangeText={value => { setDraft(value); const currentPeer = peerRef.current; if (currentPeer) directDrafts.current[currentPeer.username] = value; }}
               multiline
             />
             <Pressable style={s.smallButton} onPress={send}>
@@ -1176,22 +1558,29 @@ export default function Home() {
             </Pressable>
           </View>
         </>
-      ) : (
-        <View style={s.empty}>
-          <Text style={s.body}>Sohbet başlatmak için kullanıcı adını yaz.</Text>
-        </View>
-      )}
+      ) : roomMode === 'direct' ? (
+        <ScrollView style={s.chat} keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag">
+          {recentPeers.map(name => (
+            <Pressable key={name} style={s.roomItem} accessibilityRole="button" onPress={() => void openChat(name)}>
+              <Text style={s.roomItemTitle}>@{name}</Text>
+              <Text style={s.link}>Aç ›</Text>
+            </Pressable>
+          ))}
+          {recentPeers.length === 0 && <Text style={s.body}>Sohbet başlatmak için kullanıcı adını yaz.</Text>}
+        </ScrollView>
+      ) : null}
 
-      <Text style={s.note}>
+      {!inConversation && roomMode !== 'discover' && <Text style={s.note}>
         Mesajlar cihazında saklanır. Teslim edilmemiş şifreli mesajlar alıcı teslim alana kadar sunucuda bekler.
-      </Text>
+      </Text>}
     </KeyboardAvoidingView>
   );
 }
 
 const s = StyleSheet.create({
   root:{flex:1,backgroundColor:'#FFFFFF',paddingHorizontal:20,paddingTop:Platform.OS==='ios'?60:38,paddingBottom:18},
-  authRoot:{flex:1,backgroundColor:'#F7F8FA',paddingHorizontal:28,paddingTop:Platform.OS==='ios'?74:48,paddingBottom:26,justifyContent:'space-between'},
+  authShell:{flex:1,backgroundColor:'#F7F8FA'},
+  authRoot:{flexGrow:1,paddingHorizontal:28,paddingTop:Platform.OS==='ios'?74:48,paddingBottom:26,justifyContent:'space-between'},
   authBrand:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:10},
   brandDot:{width:12,height:12,borderRadius:6,backgroundColor:'#38586B'},
   logo:{fontSize:32,fontWeight:'800',color:'#263746',letterSpacing:1.4},
@@ -1227,18 +1616,24 @@ const s = StyleSheet.create({
   smallButton:{backgroundColor:'#38586B',borderRadius:14,paddingHorizontal:18,paddingVertical:17,marginBottom:0},
   heading:{fontSize:19,fontWeight:'700',color:'#263746',marginVertical:10},
   chatHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:14,borderBottomWidth:1,borderBottomColor:'#E4E9EE',marginBottom:12},
-  mediaActions:{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:6},
+  mediaButton:{backgroundColor:'#38586B',borderRadius:12,minHeight:44,paddingHorizontal:10,justifyContent:'center'},
+  mediaButtonText:{color:'#FFFFFF',fontWeight:'700',fontSize:13},
+  pressed:{opacity:0.7},
+  mediaActions:{flexShrink:0,flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:6},
   callActions:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8},
   callPanel:{padding:12,backgroundColor:'#EEF4F6',gap:8,borderRadius:12},
   callVideo:{height:180,backgroundColor:'#122231',borderRadius:10,overflow:'hidden'},
   callPreview:{position:'absolute',right:8,bottom:8,width:64,height:90},
   iconButton:{width:58,height:58,borderRadius:18,backgroundColor:'#EEF2F4',alignItems:'center',justifyContent:'center'},
-  chat:{flex:1,backgroundColor:'#FFFFFF',padding:10},
+  chat:{flex:1,minHeight:0,backgroundColor:'#FFFFFF',padding:10},
+  backButton:{minHeight:44,justifyContent:'center',paddingRight:8},
+  peerTitle:{flex:1,flexShrink:1,marginHorizontal:6},
+  composeInput:{flex:1,minHeight:44,maxHeight:104,marginBottom:0,paddingVertical:10},
   bubble:{maxWidth:'85%',padding:13,borderRadius:20,marginVertical:6},
   mine:{alignSelf:'flex-end',backgroundColor:'#EAF0F2',borderWidth:0},
   theirs:{alignSelf:'flex-start',backgroundColor:'#F5F7F9',borderWidth:0},
   messageText:{color:'#263746',fontSize:16,lineHeight:23},
-  sendRow:{flexDirection:'row',gap:8,alignItems:'center',marginTop:10,paddingTop:12,borderTopWidth:1,borderTopColor:'#E4E9EE'},
+  sendRow:{flexShrink:0,flexDirection:'row',gap:8,alignItems:'center',marginTop:4,paddingTop:8,borderTopWidth:1,borderTopColor:'#E4E9EE'},
   empty:{flex:1,alignItems:'center',justifyContent:'center',padding:22}
 ,
   roomTabs:{flexDirection:'row',gap:8,marginBottom:10},

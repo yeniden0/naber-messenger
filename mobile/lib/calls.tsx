@@ -103,7 +103,7 @@ export function useNativeCalls(socket: RefObject<WebSocket | null>) {
   }, [fail]);
 
   const connect = useCallback(async (session: ActiveCall) => {
-    if (!rtcModule) throw new Error('Aramalar NOVA’nın yerel iOS veya Android derlemesini gerektirir.');
+    if (!rtcModule) throw new Error('Aramalar Naber’in yerel iOS veya Android derlemesini gerektirir.');
     await requestPermissions(session.call.media);
     if (active.current !== session) return;
     const local = await rtcModule.mediaDevices.getUserMedia({
@@ -172,7 +172,7 @@ export function useNativeCalls(socket: RefObject<WebSocket | null>) {
   }, [connect, fail, socket]);
 
   const start = useCallback((peer: string, media: CallMedia) => {
-    if (!rtcModule) { Alert.alert('Arama', 'Aramalar yerel NOVA derlemesini gerektirir.'); return; }
+    if (!rtcModule) { Alert.alert('Arama', 'Aramalar yerel Naber derlemesini gerektirir.'); return; }
     if (active.current) { Alert.alert('Arama', 'Zaten bir arama sürüyor.'); return; }
     if (socket.current?.readyState !== WebSocket.OPEN) { Alert.alert('Arama', 'Arama bağlantısı hazır değil.'); return; }
     void negotiate(begin(peer, media));

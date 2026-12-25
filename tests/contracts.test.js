@@ -90,3 +90,82 @@ test('Expo mobile app selects, encrypts, uploads, downloads and decrypts media',
   assert.match(mobile, /VideoCompressor\.compress/);
 });
 
+
+test('private media relay checks access and completion, then streams encrypted bytes', () => {
+  assert.match(server, /app\.get\('\/api\/media\/:id\/content', auth/);
+  assert.match(server, /findReadableMedia\(uuidSchema\.parse\(req\.params\.id\),req\.user\.id\)/);
+  assert.match(server, /ma\.completed_at IS NOT NULL/);
+  assert.match(server, /pipeline\(Readable\.fromWeb\(response\.body\),res\)/);
+  assert.match(server, /private, no-store/);
+  assert.match(server, /Number\(check\.headers\.get\('content-length'\)\) !== expectedBytes/);
+});
+test('web and iOS request the same authenticated download relay without exposing media keys in previews', () => {
+  const mobile = readFileSync(new URL('../mobile/app/index.tsx', import.meta.url), 'utf8');
+  assert.ok(client.includes("meta.downloadPath===expectedPath"));
+  assert.ok(client.includes("span.textContent=mediaPreview(item.preview)"));
+  assert.ok(mobile.includes("metadata.downloadPath === expectedPath"));
+  assert.ok(mobile.includes("Authorization: 'Bearer ' + sessionToken"));
+});
+
+test('group and topic owner changes share a transactional lock with message recipient validation', () => {
+  assert.match(server, /SELECT created_by FROM \$\{tables\.room\} WHERE id=\$1 FOR UPDATE/);
+  assert.match(server, /requireRoomOwner\(req\.user\.id,creator\)/);
+  assert.match(server, /current\.rowCount\+added\.length>100/);
+  assert.match(server, /userId===creator/);
+  assert.match(server, /saveRoomCiphertexts\('groups'/);
+  assert.match(server, /saveRoomCiphertexts\('topics'/);
+  const mobile = readFileSync(new URL('../mobile/app/index.tsx', import.meta.url), 'utf8');
+  assert.ok(mobile.includes('activeRoom.createdBy===me?.username'));
+  assert.ok(mobile.includes("style:'destructive'"));
+  assert.ok(mobile.includes('addRoomMembers'));
+  assert.ok(mobile.includes('removeRoomMember'));
+  assert.ok(mobile.includes('deleteRoom'));
+});
+
+test('native location is explicitly user-confirmed, foreground-only, and sealed into chat', () => {
+ const mobile=readFileSync(new URL('../mobile/app/index.tsx',import.meta.url),'utf8');
+ const config=JSON.parse(readFileSync(new URL('../mobile/app.json',import.meta.url),'utf8'));
+ assert.match(mobile,/Alert\.alert\('Konum paylaş'/);
+ assert.match(mobile,/Location\.requestForegroundPermissionsAsync/);
+ assert.match(mobile,/Location\.getCurrentPositionAsync/);
+ const location=mobile.slice(mobile.indexOf('const sendLocation'),mobile.indexOf('const chooseMediaQuality'));
+ assert.match(location,/crypto_box_seal/);
+ assert.doesNotMatch(location,/requestBackgroundPermissionsAsync|watchPositionAsync/);
+ const plugin=config.expo.plugins.find(x=>Array.isArray(x)&&x[0]==='expo-location');
+ assert.equal(plugin[1].isIosBackgroundLocationEnabled,false);
+ assert.equal(plugin[1].isAndroidBackgroundLocationEnabled,false);
+});
+test('discover has a native three-column grid and public-only explicit publication', () => {
+ const mobile=readFileSync(new URL('../mobile/app/index.tsx',import.meta.url),'utf8');
+ const discover=readFileSync(new URL('../mobile/lib/discover.tsx',import.meta.url),'utf8');
+ assert.match(mobile,/roomMode==='discover'/);
+ assert.match(discover,/numColumns=\{3\}/);
+ assert.match(discover,/Herkese açık paylaşım/);
+ assert.match(discover,/purpose:'discover'/);
+ assert.match(server,/ma\.is_public=true AND ma\.completed_at IS NOT NULL AND ma\.media_type=p\.media_type/);
+ assert.match(server,/app\.get\('\/api\/discover\/posts\/:id\/media',auth/);
+ assert.match(mobile,/Standart.*HD/);
+});
+
+test('large documents use bounded geometry and a unique per-part nonce', async () => {
+ const {PART_BYTES,DOCUMENT_MAX_BYTES,PART_FORMAT,partCount,partLength,partNonce,checkManifest}=await import('../mobile/lib/media-parts.mjs');
+ assert.equal(partCount(DOCUMENT_MAX_BYTES),512);
+ assert.equal(partLength(PART_BYTES+1,1),1);
+ assert.throws(()=>partCount(DOCUMENT_MAX_BYTES+1));
+ assert.throws(()=>partLength(PART_BYTES,1));
+ const prefix=new Uint8Array(16);
+ assert.equal(new Set(Array.from({length:512},(_,i)=>Buffer.from(partNonce(prefix,i)).toString('hex'))).size,512);
+ assert.throws(()=>partNonce(prefix,512));
+ assert.throws(()=>checkManifest({format:PART_FORMAT,type:'document',size:PART_BYTES+1,partCount:1,partBytes:PART_BYTES},{format:PART_FORMAT,mediaType:'document',sizeBytes:String(PART_BYTES+1),partCount:2,partBytes:PART_BYTES}));
+});
+test('native and web chunk clients stream from disk instead of buffering whole large files', () => {
+ const mobile=readFileSync(new URL('../mobile/app/index.tsx',import.meta.url),'utf8');
+ assert.match(mobile,/input\.readBytes\(expected\)/);
+ assert.match(mobile,/handle\.writeBytes\(clear\)/);
+ assert.match(client,/file\.slice\(index\*PART_BYTES,index\*PART_BYTES\+expected\)/);
+ assert.match(client,/await writer\.write\(clear\)/);
+ assert.match(client,/await writer\.close\(\)/);
+ assert.match(server,/SELECT \* FROM media_attachments WHERE id=\$1 AND sender_id=\$2 FOR UPDATE/);
+ assert.match(server,/Parça değiştirilemez/);
+ assert.match(server,/part_count IS NULL/);
+});

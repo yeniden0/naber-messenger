@@ -1,8 +1,9 @@
 {
   "expo": {
-    "name": "NOVA Messenger",
-    "slug": "nova-messenger",
-    "scheme": "nova",
+    "name": "Naber",
+    "icon": "./assets/nbr-icon.png",
+    "slug": "naber-messenger",
+    "scheme": "naber",
     "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -12,38 +13,58 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "NOVA sohbetlerinde fotoğraf ve video göndermek için galeri erişimi gerekir.",
-          "cameraPermission": "NOVA ile fotoğraf çekmek için kamera erişimi gerekir."
+          "photosPermission": "Naber sohbetlerinde fotoğraf ve video göndermek için galeri erişimi gerekir.",
+          "cameraPermission": "Naber ile fotoğraf çekmek için kamera erişimi gerekir."
         }
       ],
       "react-native-compressor",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Naber sesli mesajlar ve aramalar için mikrofon erişimi kullanır."
+        }
+      ],
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "NOVA görüntülü aramalar için kamera erişimi kullanır.",
-          "microphonePermission": "NOVA sesli mesajlar ve aramalar için mikrofon erişimi kullanır."
+          "cameraPermission": "Naber görüntülü aramalar için kamera erişimi kullanır.",
+          "microphonePermission": "Naber sesli mesajlar ve aramalar için mikrofon erişimi kullanır."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Naber yalnızca siz konum göndermeyi seçtiğinizde mevcut konumu kullanır.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false,
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false
         }
       ]
     ],
     "ios": {
-      "bundleIdentifier": "com.nova.messenger",
+      "bundleIdentifier": "com.nabermessenger.ios",
       "supportsTablet": true,
       "buildNumber": "1"
     },
     "android": {
-      "package": "com.nova.messenger",
+      "package": "com.naber.messenger",
       "versionCode": 1
     },
     "experiments": {
       "typedRoutes": false
     },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.1.0-location-discover-v1",
     "splash": {
       "backgroundColor": "#122231",
       "resizeMode": "contain"
+    },
+    "owner": "mesutmfs-team",
+    "extra": {
+      "eas": {
+        "projectId": "0a88da32-cd74-4424-8731-3c32bc7dcbcd"
+      }
     }
   }
 }

@@ -8,33 +8,34 @@
       "developmentClient": true,
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://nova-messenger-production-1bf435c7.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://naber-messenger-production-1bf435c7.up.railway.app"
       }
     },
     "preview": {
       "distribution": "internal",
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "autoIncrement": true
       },
       "ios": {
         "simulator": true
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://nova-messenger-production-1bf435c7.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://naber-messenger-production-1bf435c7.up.railway.app"
       }
     },
     "testflight": {
       "distribution": "store",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://nova-messenger-production-1bf435c7.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://naber-messenger-production-1bf435c7.up.railway.app"
       }
     },
     "production": {
       "distribution": "store",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://nova-messenger-production-1bf435c7.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://naber-messenger-production-1bf435c7.up.railway.app"
       }
     },
     "googlePlayInternal": {
@@ -44,11 +45,16 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://nova-messenger-production-1bf435c7.up.railway.app"
+        "EXPO_PUBLIC_API_URL": "https://naber-messenger-production-1bf435c7.up.railway.app"
       }
     }
   },
   "submit": {
+    "testflight": {
+      "ios": {
+        "ascAppId": "6843788647"
+      }
+    },
     "googlePlayInternal": {
       "android": {
         "track": "internal",
