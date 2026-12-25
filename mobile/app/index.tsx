@@ -188,15 +188,23 @@ export default function Home() {
   }, []);
 
   const loadNativeMedia = useCallback(async (item: ChatMessage) => {
+    const sessionToken = tokenRef.current;
+    const owner = meRef.current?.id;
+    if (!sessionToken || !owner) return;
+    let encryptedPath: string | undefined;
     try {
       const payload = JSON.parse(item.text);
       if (!['image','video','audio','document'].includes(payload?.type) || !payload.mediaId || !payload.key || !payload.nonce || mediaUris[item.id]) return;
-      const metadata = await api('/api/media/' + encodeURIComponent(payload.mediaId), undefined, 'GET');
-      const encryptedPath = (FileSystem.cacheDirectory || '') + 'naber-' + payload.mediaId + '.enc';
-      const downloaded = await FileSystem.downloadAsync(metadata.downloadUrl, encryptedPath);
+      const metadata = await api('/api/media/' + encodeURIComponent(payload.mediaId), undefined, 'GET', sessionToken);
+      if (tokenRef.current !== sessionToken) return;
+      encryptedPath = (FileSystem.cacheDirectory || '') + 'naber-' + owner + '-' + payload.mediaId + '.enc';
+      const expectedPath = '/api/media/' + encodeURIComponent(payload.mediaId) + '/content';
+      const useRelay = metadata.downloadPath === expectedPath;
+      const downloaded = await FileSystem.downloadAsync(useRelay ? API + expectedPath : metadata.downloadUrl, encryptedPath,
+        useRelay ? { headers: { Authorization: 'Bearer ' + sessionToken } } : undefined);
       if (downloaded.status !== 200) throw new Error('Medya dosyası indirilemedi.');
       const encryptedBase64 = await FileSystem.readAsStringAsync(encryptedPath, { encoding: FileSystem.EncodingType.Base64 });
-      await FileSystem.deleteAsync(encryptedPath, { idempotent: true });
+      if (tokenRef.current !== sessionToken) return;
       const encrypted = sodium.from_base64(encryptedBase64, sodium.base64_variants.ORIGINAL);
       const clear = sodium.crypto_secretbox_open_easy(encrypted, unb64(payload.nonce), unb64(payload.key));
       if (!clear) throw new Error('Medya şifresi doğrulanamadı.');
@@ -205,11 +213,14 @@ export default function Home() {
         : payload.type === 'audio' ? ({ 'audio/webm': '.webm', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3', 'audio/wav': '.wav' }[metadata.mimeType as string] || '.m4a')
         : payload.type === 'video' ? (metadata.mimeType === 'video/webm' ? '.webm' : '.mp4')
         : metadata.mimeType === 'image/png' ? '.png' : '.jpg';
-      const localPath = (FileSystem.cacheDirectory || '') + 'naber-' + payload.mediaId + extension;
+      const localPath = (FileSystem.cacheDirectory || '') + 'naber-' + owner + '-' + payload.mediaId + extension;
       await FileSystem.writeAsStringAsync(localPath, sodium.to_base64(clear, sodium.base64_variants.ORIGINAL), { encoding: FileSystem.EncodingType.Base64 });
-      setMediaUris(previous => ({ ...previous, [item.id]: localPath }));
+      if (tokenRef.current === sessionToken) setMediaUris(previous => ({ ...previous, [item.id]: localPath }));
+      else await FileSystem.deleteAsync(localPath, { idempotent: true });
     } catch (error: any) {
       console.warn('Naber media download:', error?.message || error);
+    } finally {
+      if (encryptedPath) await FileSystem.deleteAsync(encryptedPath, { idempotent: true }).catch(() => {});
     }
   }, [api, mediaUris]);
 
@@ -284,7 +295,11 @@ export default function Home() {
         uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
         headers: { Authorization: 'Bearer ' + sessionToken, 'Content-Type': 'application/octet-stream' }
       });
-      if (upload.status < 200 || upload.status >= 300) throw new Error('Şifreli medya yüklenemedi (' + upload.status + ').');
+      if (upload.status < 200 || upload.status >= 300) {
+        let detail: string | undefined;
+        try { detail = JSON.parse(upload.body)?.error; } catch {}
+        throw new Error(detail || 'Şifreli medya yüklenemedi (' + upload.status + ').');
+      }
       if (tokenRef.current !== sessionToken) return;
       await mediaApi('/api/media/' + initialized.id + '/complete', {});
       completed = true;
@@ -1011,6 +1026,7 @@ export default function Home() {
     setPrivateKey('');
     setPeer(null);
     setMessages([]);
+    setMediaUris({});
     setActiveRoom(null);
     roomRef.current = null;
     setRoomMode('direct');

@@ -90,3 +90,19 @@ test('Expo mobile app selects, encrypts, uploads, downloads and decrypts media',
   assert.match(mobile, /VideoCompressor\.compress/);
 });
 
+
+test('private media relay checks access and completion, then streams encrypted bytes', () => {
+  assert.match(server, /app\.get\('\/api\/media\/:id\/content', auth/);
+  assert.match(server, /findReadableMedia\(uuidSchema\.parse\(req\.params\.id\),req\.user\.id\)/);
+  assert.match(server, /ma\.completed_at IS NOT NULL/);
+  assert.match(server, /pipeline\(Readable\.fromWeb\(response\.body\),res\)/);
+  assert.match(server, /private, no-store/);
+  assert.match(server, /Number\(check\.headers\.get\('content-length'\)\) !== expectedBytes/);
+});
+test('web and iOS request the same authenticated download relay without exposing media keys in previews', () => {
+  const mobile = readFileSync(new URL('../mobile/app/index.tsx', import.meta.url), 'utf8');
+  assert.ok(client.includes("meta.downloadPath===expectedPath"));
+  assert.ok(client.includes("span.textContent=mediaPreview(item.preview)"));
+  assert.ok(mobile.includes("metadata.downloadPath === expectedPath"));
+  assert.ok(mobile.includes("Authorization: 'Bearer ' + sessionToken"));
+});

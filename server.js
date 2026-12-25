@@ -7,6 +7,8 @@ import argon2 from 'argon2';
 import { randomBytes, createHash, createHmac, randomUUID } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { z } from 'zod';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -432,7 +434,7 @@ app.post('/api/media/init', auth, asyncRoute(async (req, res) => {
   res.status(201).json({ id, uploadPath: '/media/' + id + '/content', objectKey });
 }));
 app.put('/api/media/:id/content', auth, express.raw({ type:'application/octet-stream', limit:'105mb' }), asyncRoute(async(req,res) => {
-  const q=await db.query('SELECT object_key,size_bytes,is_public FROM media_attachments WHERE id=$1 AND sender_id=$2',[req.params.id,req.user.id]);
+  const q=await db.query('SELECT object_key,size_bytes,is_public FROM media_attachments WHERE id=$1 AND sender_id=$2 AND completed_at IS NULL',[req.params.id,req.user.id]);
   if(!q.rowCount)return res.status(404).json({error:'Medya yüklemesi bulunamadı.'});
   const expectedBytes=Number(q.rows[0].size_bytes)+(q.rows[0].is_public?0:16);
   if(!Buffer.isBuffer(req.body)||req.body.length!==expectedBytes)return res.status(400).json({error:'Medya boyutu doğrulanamadı.'});
@@ -441,23 +443,44 @@ app.put('/api/media/:id/content', auth, express.raw({ type:'application/octet-st
   res.json({ok:true});
 }));
 app.post('/api/media/:id/complete', auth, asyncRoute(async (req,res) => {
-  const q = await db.query('SELECT object_key FROM media_attachments WHERE id=$1 AND sender_id=$2', [req.params.id,req.user.id]);
+  const q = await db.query('SELECT object_key,size_bytes,is_public FROM media_attachments WHERE id=$1 AND sender_id=$2', [req.params.id,req.user.id]);
   if (!q.rowCount) return res.status(404).json({error:'Medya yüklemesi bulunamadı.'});
   const check = await fetch(presignMediaUrl('HEAD',q.rows[0].object_key,60), { method:'HEAD' });
   if (!check.ok) return res.status(400).json({error:'Medya dosyası depolamaya ulaşmadı.'});
+  const expectedBytes = Number(q.rows[0].size_bytes) + (q.rows[0].is_public ? 0 : 16);
+  if (Number(check.headers.get('content-length')) !== expectedBytes) return res.status(400).json({error:'Depolanan medya boyutu doğrulanamadı.'});
   await db.query('UPDATE media_attachments SET completed_at=COALESCE(completed_at,now()) WHERE id=$1 AND sender_id=$2',[req.params.id,req.user.id]);
   res.json({ok:true});
 }));
-app.get('/api/media/:id', auth, asyncRoute(async (req,res) => {
-  const q=await db.query(
+const findReadableMedia = (id, userId) => db.query(
     `SELECT ma.object_key,ma.file_name AS "fileName",ma.mime_type AS "mimeType",ma.media_type AS "mediaType",ma.size_bytes AS "sizeBytes",ma.duration_seconds AS "durationSeconds"
      FROM media_attachments ma
      WHERE ma.id=$1 AND (ma.sender_id=$2 OR ma.recipient_id=$2 OR ma.is_public=true OR EXISTS(SELECT 1 FROM media_attachment_recipients mar WHERE mar.media_id=ma.id AND mar.user_id=$2)) AND ma.completed_at IS NOT NULL`,
-    [req.params.id,req.user.id]
+    [id,userId]
   );
+app.get('/api/media/:id', auth, asyncRoute(async (req,res) => {
+  const q=await findReadableMedia(uuidSchema.parse(req.params.id),req.user.id);
   if(!q.rowCount)return res.status(404).json({error:'Medya bulunamadı veya henüz hazır değil.'});
   const item=q.rows[0];
-  res.json({...item,downloadUrl:presignMediaUrl('GET',item.object_key,900)});
+  res.json({...item,downloadPath:'/api/media/'+req.params.id+'/content',downloadUrl:presignMediaUrl('GET',item.object_key,900)});
+}));
+app.get('/api/media/:id/content', auth, asyncRoute(async (req,res) => {
+  const q=await findReadableMedia(uuidSchema.parse(req.params.id),req.user.id);
+  if(!q.rowCount)return res.status(404).json({error:'Medya bulunamadı veya henüz hazır değil.'});
+  const abort=new AbortController();
+  res.once('close',()=>abort.abort());
+  const response=await fetch(presignMediaUrl('GET',q.rows[0].object_key,900),{signal:abort.signal});
+  if(!response.ok || !response.body){
+    await response.body?.cancel();
+    return res.status(502).json({error:'Medya depolamadan okunamadı.'});
+  }
+  res.setHeader('Content-Type','application/octet-stream');
+  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('Content-Disposition','attachment');
+  const length=response.headers.get('content-length');
+  if(length)res.setHeader('Content-Length',length);
+  try{await pipeline(Readable.fromWeb(response.body),res);}
+  catch(error){if(!res.destroyed)res.destroy(error);}
 }));
 app.delete('/api/media/:id', auth, asyncRoute(async (req,res) => {
   const q=await db.query('SELECT object_key FROM media_attachments WHERE id=$1 AND sender_id=$2',[req.params.id,req.user.id]);
