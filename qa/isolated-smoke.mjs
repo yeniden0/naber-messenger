@@ -41,15 +41,48 @@ const req=async(path,token,body,method=body===undefined?'GET':'POST',status=200)
 try{
  await sodium.ready;await pg.initialise();await pg.start();await pg.createDatabase('naber_qa');
  storage.listen(55441,'127.0.0.1');await once(storage,'listening');
- child=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'55440',DATABASE_URL:'postgres://postgres:qa-local-only@127.0.0.1:55439/naber_qa',PGSSL:'disable',S3_ENDPOINT:'https://127.0.0.1:55441',S3_BUCKET:'fake-qa',S3_ACCESS_KEY_ID:'fake-qa',S3_SECRET_ACCESS_KEY:'fake-qa',NODE_EXTRA_CA_CERTS:certDir+'/cert.pem'},stdio:['ignore','inherit','inherit']});
+ const startServer=async(entry)=>{
+ child=spawn(process.execPath,[entry],{env:{...process.env,PORT:'55440',DATABASE_URL:'postgres://postgres:qa-local-only@127.0.0.1:55439/naber_qa',PGSSL:'disable',S3_ENDPOINT:'https://127.0.0.1:55441',S3_BUCKET:'fake-qa',S3_ACCESS_KEY_ID:'fake-qa',S3_SECRET_ACCESS_KEY:'fake-qa',NODE_EXTRA_CA_CERTS:certDir+'/cert.pem'},stdio:['ignore','inherit','inherit']});
  let ready=false;for(let n=0;n<100;n++){try{if((await fetch(root+'/api/health')).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
  assert.ok(ready,'local server health');
+ };
+ const legacy=process.env.NABER_QA_LEGACY_SERVER;
+ await startServer(legacy||'server.js');
  const accounts=[];
  for(const username of ['qa_owner','qa_recipient','qa_other']){
   const kp=sodium.crypto_box_keypair(),b64=x=>sodium.to_base64(x,sodium.base64_variants.URLSAFE_NO_PADDING);
   const account=await req('/api/register',null,{username,password:'test-secret-only',publicKey:b64(kp.publicKey),recoveryKey:b64(randomBytes(32)),recoveryVault:'x'.repeat(60),passwordVault:'x'.repeat(60)},'POST',201);accounts.push({...account,kp});
  }
  const [a,b,c]=accounts;
+ if(legacy){
+  const oldText='previous encrypted message retained';
+  const encode=x=>sodium.to_base64(sodium.crypto_box_seal(sodium.from_string(oldText),x.kp.publicKey),sodium.base64_variants.URLSAFE_NO_PADDING);
+  const oldMessage=await req('/api/messages',a.token,{to:b.user.username,ciphertext:encode(b),senderCiphertext:encode(a)},'POST',201);
+  const oldRoom=await req('/api/groups',a.token,{name:'Previous group',members:[b.user.username]},'POST',201);
+  const oldTopic=await req('/api/topics',a.token,{title:'Previous topic',members:[b.user.username]},'POST',201);
+  const oldBytes=randomBytes(4096),oldKey=sodium.randombytes_buf(32),oldNonce=sodium.randombytes_buf(24);
+  const cipher=Buffer.from(sodium.crypto_secretbox_easy(oldBytes,oldNonce,oldKey));
+  const oldMedia=await req('/api/media/init',a.token,{to:b.user.username,fileName:'old.jpg',mimeType:'image/jpeg',mediaType:'image',sizeBytes:oldBytes.length},'POST',201);
+  await req('/api'+oldMedia.uploadPath,a.token,cipher,'PUT');
+  await req('/api/media/'+oldMedia.id+'/complete',a.token,{});
+  // Restart only the disposable server, keeping its database and fake object store.
+  const stopped=once(child,'exit');child.kill();await stopped;
+  await startServer('server.js');
+  assert.equal((await req('/api/users/'+a.user.username,b.token)).publicKey,a.user.publicKey);
+  const relogin=await req('/api/login',null,{username:a.user.username,password:'test-secret-only'});
+  assert.equal(relogin.user.id,a.user.id);
+  const pending=(await req('/api/messages/pending',b.token)).messages.find(m=>m.id===oldMessage.id);
+  assert.ok(pending);assert.equal(sodium.to_string(sodium.crypto_box_seal_open(sodium.from_base64(pending.ciphertext,sodium.base64_variants.URLSAFE_NO_PADDING),b.kp.publicKey,b.kp.privateKey)),oldText);
+  assert.ok((await req('/api/groups',b.token)).groups.some(x=>x.id===oldRoom.id));
+  assert.ok((await req('/api/topics',b.token)).topics.some(x=>x.id===oldTopic.id));
+  const metadata=await req('/api/media/'+oldMedia.id,b.token);
+  assert.ok(metadata.downloadUrl,'legacy downloadUrl remains available');
+  const relayed=await req(metadata.downloadPath,b.token);
+  assert.deepEqual(Buffer.from(sodium.crypto_secretbox_open_easy(relayed,oldNonce,oldKey)),oldBytes);
+  await req(metadata.downloadPath,c.token,undefined,'GET',404);
+  console.log('PASS old live schema upgrade: accounts, password, sessions, encrypted messages, groups/topics and old media preserved; outsider denied');
+ }
+
  let privateId;
  const coords='📍 Konumum: https://maps.google.com/?q=0.123456,-0.123456';
  const sealed=x=>sodium.to_base64(sodium.crypto_box_seal(sodium.from_string(coords),x.kp.publicKey),sodium.base64_variants.URLSAFE_NO_PADDING);
